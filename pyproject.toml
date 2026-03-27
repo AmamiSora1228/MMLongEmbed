@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=40.8.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "longvlm2vec"
+version = "0.1.0"
+description = "A library with multi-process functionality for training and evaluating large models."
+authors = [
+    { name="sora", email="wanghaitian031228@gmail.com" }
+]
+readme = "README.md"
+requires-python = ">=3.11"
+
+
+
+dependencies = [
+    "vllm","openai","datasets","imageio"
+]
+
+
+[tool.setuptools]
+package-dir = {"" = "."} 
+[tool.setuptools.packages.find]
+where = [".."]
+include = ["longvlm2vec"] 
+
