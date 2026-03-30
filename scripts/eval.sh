@@ -14,7 +14,7 @@ cmd="python /nvme1/sora/lab/embedding/longvlm2vec/scripts/eval.py \
     --gpu_ids 1 \
     --concurrency_per_gpu 50 \
     --model_backbone $MODEL_BACKBONE \
-    --model_name $MODEL_NAME \
+    --model_name_or_payj $MODEL_NAME \
     --dataset_config $DATASET_CONFIG \
     --data_basedir $DATA_BASEDIR \
     --output_dir $OUTPUT_BASEDIR"

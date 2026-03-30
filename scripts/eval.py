@@ -3,7 +3,7 @@
 Multi-modal Embedding Evaluation Script
 Supports query/candidate encoding + ranking metrics evaluation
 """
-
+import traceback
 import asyncio
 import os
 import json
@@ -15,13 +15,10 @@ from torch.utils.data import DataLoader
 from transformers import HfArgumentParser, AutoProcessor
 
 # Import custom modules
-from longvlm2vec.src.model.vllm_engine import MultiGPUVLLMManager
+from longvlm2vec.src.model.manager import MultiGPUManager
 from longvlm2vec.src.data.collator import MultimodalEvalDataCollator
 from longvlm2vec.src.data.manager import DataManager
-from longvlm2vec.src.arguments import (
-    DataArguments, ModelArguments, 
-    vLLMDeployArguments, GenerationArguments
-)
+from longvlm2vec.src.arguments import DataArguments, ModelArguments
 from src.utils.metrics import RankingMetrics
 
 
@@ -61,16 +58,8 @@ def load_embeddings_deduplicated(file_path: str):
 
 # ================= Core Inference Logic =================
 
-async def run_inference(manager, loader, output_path: str, side: str = "qry"):
-    """
-    Run batch inference and save embeddings to JSONL
-    
-    Args:
-        manager: vLLM inference manager
-        loader: DataLoader for batch iteration
-        output_path: Output JSONL file path
-        side: 'qry' for queries, 'cand' for candidates
-    """
+def run_inference(manager, loader, output_path: str, side: str = "qry"):
+
     processed_ids = get_processed_ids(output_path)
     if len(processed_ids) > 0:
         print(f"🔄 [Checkpoint] Found {len(processed_ids)} already processed {side} embeddings.")
@@ -107,7 +96,7 @@ async def run_inference(manager, loader, output_path: str, side: str = "qry"):
             dataset_infos = [dataset_infos[i] for i in keep_indices]
 
         # Run batch inference and append results
-        await manager.batch_embedding(
+        manager.batch_embedding(
             inputs=batch_inputs,
             query_ids=ids,
             output_file=output_path,
@@ -187,35 +176,17 @@ def calculate_metrics(qry_file: str, cand_file: str, metrics_list: list):
     return metrics.evaluate(pred_dicts)
 
 
-async def main():
+def main():
     """Main entry point: parse args, deploy model, run evaluation"""
-    parser = HfArgumentParser((
-        DataArguments, ModelArguments, 
-        vLLMDeployArguments, GenerationArguments
-    ))
-    data_args, model_args, deploy_args, gen_args = parser.parse_args_into_dataclasses()
+    parser = HfArgumentParser((DataArguments, ModelArguments))
+    data_args, model_args = parser.parse_args_into_dataclasses()
 
     # Initialize multi-GPU vLLM manager
-    manager = MultiGPUVLLMManager(
-        model_name=model_args.model_name,
-        gpu_ids=model_args.gpu_ids,
-        base_port=model_args.port,
-        concurrency_per_gpu=model_args.concurrency_per_gpu,
-        log_dir=model_args.log_dir
-    )
-    manager.deploy_all(deploy_config=asdict(deploy_args))
-    
-    warmup_task = asyncio.create_task(manager.wait_all())
-    processor = AutoProcessor.from_pretrained(
-        model_args.model_name, trust_remote_code=True
-    )
+    manager = MultiGPUManager(model_args=model_args)
     data_mgr = DataManager(data_args=data_args)
+    manager.deploy_all()
 
     try:
-        await warmup_task
-        print("🚀 [System] vLLM Cluster is ONLINE.")
-
-        # Iterate through all evaluation datasets
         for eval_qry_dataset, eval_cand_dataset, dataset_name in data_mgr.prepare_data():
             output_path = os.path.join(data_args.output_dir, dataset_name)
             os.makedirs(output_path, exist_ok=True)
@@ -236,7 +207,7 @@ async def main():
                 collate_fn=MultimodalEvalDataCollator(processor, data_args, "qry"),
                 num_workers=num_workers
             )
-            await run_inference(manager, qry_loader, qry_path, side="qry")
+            run_inference(manager, qry_loader, qry_path, side="qry")
 
             # Encode candidates
             cand_path = os.path.join(output_path, "cand.jsonl")
@@ -246,7 +217,7 @@ async def main():
                 collate_fn=MultimodalEvalDataCollator(processor, data_args, "cand"),
                 num_workers=num_workers
             )
-            await run_inference(manager, cand_loader, cand_path, side="cand")
+            run_inference(manager, cand_loader, cand_path, side="cand")
 
             # Evaluate and report metrics
             metrics_to_report = ["hit", "ndcg", "precision", "recall", "mrr"]
@@ -268,7 +239,6 @@ async def main():
     finally:
         manager.close_all()
         print("🛑 [System] vLLM Cluster shut down.")
-
 
 if __name__ == "__main__":
     asyncio.run(main())
