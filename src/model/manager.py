@@ -1,241 +1,323 @@
-import itertools
+
+
 import json
 import logging
+import os
+import queue
+import time
 import threading
+from multiprocessing import Process, Queue, Event, set_start_method
 from typing import List, Dict, Any, Optional
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
 from tqdm import tqdm
 
 from longvlm2vec.src.model.backbone import WORKER_REGISTRY
+
 logger = logging.getLogger("MultiGPUManager")
+
+# 设置多进程启动方式
+set_start_method('spawn', force=True)
+
+
+def worker_process(
+    gpu_id: int,
+    task_queue: Queue,
+    result_queue: Queue,
+    stop_event: Event,
+    model_config: Dict[str, Any],
+    worker_id: int
+):
+
+    os.environ["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
+    os.environ["WORKER_ID"] = str(worker_id)
+    
+    import torch
+    torch.cuda.set_device(0)
+    
+    logger.info(f"[Worker {worker_id}] Started on GPU {gpu_id}")
+    
+    # 初始化模型
+    try:
+        worker_cls = WORKER_REGISTRY[model_config["model_backbone"]]
+        worker = worker_cls(
+            model_name_or_path=model_config["model_name_or_path"],
+            tensor_parallel_size=1,
+            torch_dtype=model_config["torch_dtype"],
+            trust_remote_code=model_config["trust_remote_code"],
+            low_cpu_mem_usage=model_config["low_cpu_mem_usage"],
+            attn_implementation=model_config.get("attn_implementation"),
+            max_length=model_config["max_length"],
+            default_instruction=model_config["default_instruction"],
+            min_pixels=model_config["min_pixels"],
+            max_pixels=model_config["max_pixels"],
+            fps=model_config["fps"],
+            num_frames=model_config["num_frames"],
+            max_frames=model_config["max_frames"],
+            total_pixels=model_config["total_pixels"],
+        )
+        
+        deploy_config = model_config.get("deploy_config", {})
+        worker.deploy(**deploy_config)
+        
+        # 发送初始化成功信号
+        result_queue.put((-1, f"worker_{worker_id}_init", True, None, None))
+        logger.info(f"[Worker {worker_id}] Model deployed")
+        
+    except Exception as e:
+        logger.error(f"[Worker {worker_id}] Init failed: {e}")
+        result_queue.put((-1, f"worker_{worker_id}_init", False, None, str(e)))
+        return
+    
+    processed = 0
+    while not stop_event.is_set():
+        try:
+            task = task_queue.get(timeout=0.1)
+        except queue.Empty:
+            continue
+        
+        task_id, query_id, messages, meta, kwargs = task
+        
+        try:
+            vec = worker.get_embeddings(messages, **kwargs)
+            result_queue.put((task_id, query_id, True, vec, None))
+            processed += 1
+        except Exception as e:
+            import traceback  # 临时导入或移到文件顶部
+            error_detail = f"{e}\n{traceback.format_exc()}"
+            logger.error(f"[Worker {worker_id}] Task {task_id} failed: {error_detail}")
+            result_queue.put((task_id, query_id, False, None, error_detail))
+    # 清理
+    logger.info(f"[Worker {worker_id}] Processed {processed} tasks, shutting down")
+    try:
+        if hasattr(worker, 'release_memory'):
+            worker.release_memory()
+    except:
+        pass
 
 
 class MultiGPUManager:
-    """
-    Administrative shell for managing multiple workers across GPUs.
-    Supports tensor parallelism: each model instance can span multiple GPUs.
-    """
-    
+
     def __init__(
-        self, 
+        self,
         model_name_or_path: str,
         model_backbone: str,
-        gpu_ids: str, 
+        gpu_ids: str,
         tensor_parallel_size: int = 1,
-        concurrency_per_gpu: int = 4, 
-        torch_dtype: str= "bfloat16",
+        dtype: str = "bfloat16",
+        trust_remote_code: bool = True,
+        low_cpu_mem_usage: bool = True,
+        attn_implementation: Optional[str] = None,
+        max_length: int = 8192,
+        default_instruction: str = "Represent the user's input.",
+        min_pixels: int = 28*28*4,
+        max_pixels: int = 1280*28*28,
+        fps: float = 1.0,
+        num_frames: int = 64,
+        max_frames: int = 64,
+        total_pixels: int = 10*28*28*768,
+        **kwargs,
     ):
         self.model_name_or_path = model_name_or_path
         self.model_backbone = model_backbone
-        self.tensor_parallel_size = tensor_parallel_size
-        self.torch_dtype = torch_dtype
         
-        # Parse GPU ID list
+
         all_gpus = [int(x.strip()) for x in gpu_ids.split(",") if x.strip()]
         if not all_gpus:
             raise ValueError("No valid GPU ids provided")
         
-        # Validate divisibility: total GPUs must be divisible by TP size
-        if len(all_gpus) % tensor_parallel_size != 0:
-            raise ValueError(
-                f"Total GPUs ({len(all_gpus)}) must be divisible by "
-                f"tensor_parallel_size ({tensor_parallel_size}). "
-                f"Remainder: {len(all_gpus) % tensor_parallel_size}"
-            )
+
+        if tensor_parallel_size > 1:
+            if len(all_gpus) % tensor_parallel_size != 0:
+                raise ValueError(f"GPUs ({len(all_gpus)}) must be divisible by tensor_parallel_size ({tensor_parallel_size})")
+            gpu_groups = [all_gpus[i:i + tensor_parallel_size] for i in range(0, len(all_gpus), tensor_parallel_size)]
+            self.worker_gpus = [group[0] for group in gpu_groups]  # 简化：每组用第一个GPU
+        else:
+            self.worker_gpus = []    
+            for gpu_id in all_gpus: 
+                self.worker_gpus.append(gpu_id)
         
-        # Group GPUs by tensor_parallel_size
-        # Example: gpus=[0,1,2,3], tp=2 → [[0,1], [2,3]]
-        self.gpu_groups = [
-            all_gpus[i:i + tensor_parallel_size] 
-            for i in range(0, len(all_gpus), tensor_parallel_size)
-        ]
+ 
+        self.model_config = {
+            "model_name_or_path": model_name_or_path,
+            "model_backbone": model_backbone,
+            "torch_dtype": dtype,
+            "trust_remote_code": trust_remote_code,
+            "low_cpu_mem_usage": low_cpu_mem_usage,
+            "attn_implementation": attn_implementation,
+            "max_length": max_length,
+            "default_instruction": default_instruction,
+            "min_pixels": min_pixels,
+            "max_pixels": max_pixels,
+            "fps": fps,
+            "num_frames": num_frames,
+            "max_frames": max_frames,
+            "total_pixels": total_pixels,
+            "deploy_config": {},
+        }
         
-        # Retrieve worker class from registry
-        if model_backbone not in WORKER_REGISTRY:
-            raise ValueError(
-                f"Unknown backbone: {model_backbone}. "
-                f"Available: {list(WORKER_REGISTRY.keys())}"
-            )
-        
-        worker_cls = WORKER_REGISTRY[model_backbone]
-        
-        # Instantiate workers, each assigned to a GPU group
-        self.workers = []
-        for i, gpu_group in enumerate(self.gpu_groups):
-            try:
-                worker = worker_cls(
-                    model_name_or_path=self.model_name_or_path,
-                    torch_dtype=self.torch_dtype,
-                    gpu_id=gpu_group[0],      # Primary GPU for compatibility
-                    gpu_ids=gpu_group,        # All GPUs in this group
-                    tensor_parallel_size=len(gpu_group)for id {meta.get('id', 'unknown')}
-                )
-                self.workers.append(worker)
-                logger.info(f"Worker {i} initialized on GPUs {gpu_group}")
-            except Exception as e:
-                logger.error(f"Failed to create worker {i} on GPUs {gpu_group}: {e}")
-                raise
-        
-        # Least-connections load balancing tracker
-        self.worker_loads = [0] * len(self.workers)
-        self.load_lock = threading.Lock()
-        
-        # Global concurrency control
-        total_concurrency = len(self.workers) * concurrency_per_gpu
-        self.semaphore = threading.Semaphore(total_concurrency)
+  
+        self.task_queue = Queue(maxsize=len(self.worker_gpus) * 2)
+        self.result_queue = Queue(maxsize=10000)
+        self.stop_event = Event()
+        self.worker_processes = []
         self.file_lock = threading.Lock()
         
-        # Thread pool for parallel execution
-        self.executor = ThreadPoolExecutor(max_workers=total_concurrency)
-        
-        logger.info(
-            f"Initialized {len(self.workers)} workers "
-            f"(TP={tensor_parallel_size} each) across {len(all_gpus)} GPUs"
-        )
-
-    def _get_least_busy_worker(self) -> int:
-        """Select worker with minimum active tasks (least-connections strategy)."""
-        with self.load_lock:
-            return self.worker_loads.index(min(self.worker_loads))
-
+        logger.info(f"Initialized {len(self.worker_gpus)} workers on GPUs {all_gpus}")
+    
     def deploy_all(self, deploy_config: Optional[Dict[str, Any]] = None):
-        """
-        Deploy all workers. Each worker handles its own multi-GPU initialization
-        via device_map or tensor parallelism internally.
-        """
-        deploy_config = deploy_config or {}
-        for i, worker in enumerate(self.workers):
-            try:
-                worker.deploy(**deploy_config)
-                logger.info(f"Worker {i} (GPUs {self.gpu_groups[i]}) deployed")
-            except Exception as e:
-                logger.error(f"Worker {i} deployment failed: {e}")
-                raise
 
-    def _process_single(
-        self, 
-        worker_idx: int, 
-        messages: Any, 
-        meta: Optional[Dict], 
-        output_file: Optional[str], 
-        **kwargs
-    ):
-        """
-        Process a single task under semaphore control.
-        Tracks load count for load balancing.
-        """
-        with self.semaphore:
-            # Increment load counter for selected worker
-            with self.load_lock:
-                self.worker_loads[worker_idx] += 1
-            
-            try:
-                worker = self.workers[worker_idx]
-                vec = worker.get_embeddings(messages, **kwargs)
-                
-                # Atomic file write if output path specified
-                if output_file:
-                    save_data = {"embedding": vec}
-                    if meta:
-                        save_data["metadata"] = meta
-                    self._sync_write(output_file, save_data)
-                
-                return vec
-                
-            except Exception as e:
-                logger.error(
-                    f"Error on worker {worker_idx} "
-                    f"(GPUs {self.gpu_groups[worker_idx]}) "
-                    f"for id {meta.get('id', 'unknown')}: {e}"
+        self.model_config["deploy_config"] = deploy_config or {}
+        
+        for worker_id, gpu_id in enumerate(self.worker_gpus):
+            p = Process(
+                target=worker_process,
+                args=(
+                    gpu_id,
+                    self.task_queue,
+                    self.result_queue,
+                    self.stop_event,
+                    self.model_config,
+                    worker_id
                 )
-                raise
-            
-            finally:
-                # Decrement load counter regardless of success/failure
-                with self.load_lock:
-                    self.worker_loads[worker_idx] -= 1
+            )
+            p.start()
+            self.worker_processes.append(p)
+        
 
+        logger.info("Waiting for workers to initialize...")
+        initialized = 0
+        failed = 0
+        timeout = 300
+        start = time.time()
+        
+        while initialized + failed < len(self.worker_processes):
+            if time.time() - start > timeout:
+                raise TimeoutError("Worker initialization timeout")
+            
+            try:
+                result = self.result_queue.get(timeout=1.0)
+                task_id, _, success, _, error = result
+                if task_id == -1:  # 初始化信号
+                    if success:
+                        initialized += 1
+                    else:
+
+                        failed += 1
+                        logger.error(f"Worker init failed: {error}")
+            except queue.Empty:
+                continue
+        
+        if failed > 0:
+            raise RuntimeError(f"{failed} workers failed to initialize")
+        
+        logger.info(f"All {initialized} workers ready")
+    
     def _sync_write(self, output_file: str, data: dict):
-        """Thread-safe JSON line write."""
+ 
         with self.file_lock:
             with open(output_file, "a", encoding="utf-8") as f:
                 f.write(json.dumps(data, ensure_ascii=False) + "\n")
-                f.flush()
-
+    
     def batch_embedding(
-        self, 
-        inputs: List[Any], 
-        query_ids: List[Any], 
+        self,
+        inputs: List[Any],
+        query_ids: List[Any],
         output_file: Optional[str] = None,
-        metadatas: Optional[List[Dict]] = None, 
+        metadatas: Optional[List[Dict]] = None,
         **kwargs
     ) -> List[Any]:
-        """
-        Batch inference with dynamic load balancing.
-        Distributes tasks to workers using least-connections strategy.
-        """
+
         if metadatas is None:
             metadatas = [None] * len(inputs)
-            
+        
         if not (len(inputs) == len(query_ids) == len(metadatas)):
-            raise ValueError("inputs, query_ids, and metadatas must have same length")
+            raise ValueError("Length mismatch")
+        
+        n = len(inputs)
+        results = [None] * n
+        
 
-        results = [None] * len(inputs)
-        futures = {}
+        logger.info(f"Submitting {n} tasks...")
+        for i in range(n):
+            meta = dict(metadatas[i]) if metadatas[i] else {}
+            meta["id"] = query_ids[i]
+            task = (i, query_ids[i], inputs[i], meta, kwargs)
+            self.task_queue.put(task)
         
-        # Submit tasks with dynamic worker selection
-        for i, (inp, q_id, meta) in enumerate(zip(inputs, query_ids, metadatas)):
-            meta_copy = dict(meta) if meta else {}
-            meta_copy["id"] = q_id
 
-            # Select least busy worker (accounting for TP > 1 internally)
-            worker_idx = self._get_least_busy_worker()
-            future = self.executor.submit(
-                self._process_single, 
-                worker_idx, inp, meta, output_file, **kwargs
-            )
-            futures[future] = i
+        completed = threading.Event()
+        completed_count = [0]
+        failed_count = [0]
         
-        # Collect results with progress bar
-        for future in tqdm(as_completed(futures), total=len(inputs), desc="Embedding"):
-            i = futures[future]
-            try:
-                results[i] = future.result()
-            except Exception as e:
-                logger.error(f"Task failed for id {query_ids[i]}: {e}")
-                results[i] = None  # Or re-raise based on error handling policy
+        def collect():
+            while completed_count[0] + failed_count[0] < n:
+                try:
+                    result = self.result_queue.get(timeout=0.5)
+                    task_id, query_id, success, embedding, error = result
+                    
+                    if task_id < 0:
+                        continue  
+                    
+                    if success:
+                        results[task_id] = embedding
+                        completed_count[0] += 1
+                        
+                        if output_file:
+                            meta = metadatas[task_id] or {}
+                            meta["id"] = query_id
+                            save_data = {"id": query_id, "embedding": embedding[0]}
+                            meta_clean = {k: v for k, v in meta.items() if k != "id"}
+                            if meta_clean:
+                                save_data["metadata"] = meta_clean
+                            self._sync_write(output_file, save_data)
+                    else:
+                        logger.error(f"Task {task_id} failed: {error}")
+                        results[task_id] = None
+                        failed_count[0] += 1
+                        
+                except queue.Empty:
+                    continue
+            completed.set()
         
+        collector = threading.Thread(target=collect)
+        collector.start()
+        
+  
+        with tqdm(total=n, desc="Embedding") as pbar:
+            last = 0
+            while not completed.is_set():
+                time.sleep(0.1)
+                curr = completed_count[0] + failed_count[0]
+                if curr > last:
+                    pbar.update(curr - last)
+                    last = curr
+        
+        collector.join()
+        logger.info(f"Done: {completed_count[0]} success, {failed_count[0]} failed")
         return results
-
+    
     def close_all(self):
-        """Graceful shutdown: stop executor and release all GPU memory."""
-        logger.info("Shutting down workers...")
-        
-        # Wait for all pending tasks to complete
-        self.executor.shutdown(wait=True)
-        
-        # Release each worker's resources
-        for i, worker in enumerate(self.workers):
-            try:
-                if hasattr(worker, 'release_memory'):
-                    worker.release_memory()
-                logger.info(f"Worker {i} (GPUs {self.gpu_groups[i]}) released")
-            except Exception as e:
-                logger.error(f"Error releasing worker {i}: {e}")
 
-    def __enter__(self):
-        """Context manager entry."""
-        return self
+        logger.info("Shutting down workers...")
+        self.stop_event.set()
+
+        while not self.task_queue.empty():
+            try:
+                self.task_queue.get_nowait()
+            except:
+                break
+
+        for p in self.worker_processes:
+            p.join(timeout=30)
+            if p.is_alive():
+                p.terminate()
+                p.join(timeout=5)
         
+        logger.info("All workers shut down")
+    
+    def __enter__(self):
+        return self
+    
     def __exit__(self, exc_type, exc_val, exc_tb):
-        """Context manager exit with cleanup."""
         self.close_all()
         return False
 
-    def __del__(self):
-        """Ensure cleanup on unexpected termination."""
-        try:
-            self.close_all()
-        except:
-            pass

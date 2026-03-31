@@ -10,12 +10,12 @@ authors = [
     { name="sora", email="wanghaitian031228@gmail.com" }
 ]
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 
 
 
 dependencies = [
-    "vllm","openai","datasets","imageio"
+"openai","datasets","imageio","qwen_vl_utils","pytrec_eval","
 ]
 
 

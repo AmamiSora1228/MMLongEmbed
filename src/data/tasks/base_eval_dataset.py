@@ -3,62 +3,7 @@ from functools import wraps
 from datasets import Dataset, Features, Value, Sequence
 
 
-# Schema for evaluation dataset, not used in the code.
-EVAL_QRY_FEATURES = Features(**{
-    "query_text": Sequence(Value(dtype='string')),  # Only one element, but make it as a sequence for collator usage
-    "query_image": Sequence({
-        "paths": Sequence(Value(dtype='string')),  # List of image paths (frames)
-        "bytes": Sequence(Value(dtype='binary')),  # List of pre-saved image bytes
-        "resolutions": Sequence(Sequence(Value(dtype='int32'), length=2))  # List of [width, height] pairs
-    }),
-    "cand_text": Sequence(Value(dtype='string')),  # Here it's only for hard negatives.
-    "cand_video": Sequence({
-        "paths": Sequence(Value(dtype='string')),
-        "bytes": Sequence(Value(dtype='binary')),
-        "resolutions": Sequence(Sequence(Value(dtype='int32'), length=2))
-    }),
-    "dataset_infos": {
-        "cand_names": Sequence(Value(dtype='string')),
-        "label_name": Value(dtype='string')
-    }
-})
 
-EVAL_CAND_FEATURES = Features(**{
-    "cand_text": Sequence(Value(dtype='string')),  # Only one element, but make it as a sequence for collator usage
-    "cand_image": Sequence({
-        "paths": Sequence(Value(dtype='string')),  # List of image paths (frames)
-        "bytes": Sequence(Value(dtype='binary')),  # List of pre-saved image bytes
-        "resolutions": Sequence(Sequence(Value(dtype='int32'), length=2))  # List of [width, height] pairs
-    }),
-    "dataset_infos": {
-        "cand_name": Value(dtype='string'),
-    },
-})
-
-RESOLUTION_MAPPING = {
-    "high": (1344, 1344),
-    "mid": (672, 672),
-    "low": (128, 128),
-}
-
-
-class ImageVideoInstance:
-    """
-    len(bytes) == len(path) == len(resolution) == 1: image
-    len(bytes) == len(path) == len(resolution) > 1: multi-image / video
-    """
-    def __init__(self, bytes, paths, resolutions):
-        assert len(bytes) == len(paths) == len(resolutions)
-        self.bytes = bytes
-        self.paths = paths
-        self.resolutions = resolutions
-
-    def to_dict(self):
-        return {
-            "bytes": self.bytes,
-            "paths": self.paths,
-            "resolutions": self.resolutions,
-        }
 
 
 class AutoEvalPairDataset(metaclass=ABCMeta):
@@ -79,7 +24,7 @@ class AutoEvalPairDataset(metaclass=ABCMeta):
         )
 
     @classmethod
-    def instantiate(cls, dataset_parser, *args, **kwargs):
+    def instantiate(cls, dataset_parser,*args, **kwargs):
         try:
             return cls.registry[dataset_parser](*args, **kwargs)
         except Exception as e:

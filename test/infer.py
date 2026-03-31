@@ -1,180 +1,91 @@
-#!/usr/bin/env python3
+这个代码里的inputs是一个list,list里面是很多dist,dist的格式是什么，
+ 
 
+```python
 import base64
 import io
-import os
-import numpy as np
-from typing import Literal
-from openai import OpenAI
-from openai._types import NOT_GIVEN, NotGiven
-from openai.types.create_embedding_response import CreateEmbeddingResponse
+from dataclasses import dataclass
 from PIL import Image
-
-
-def create_chat_embeddings(
-    client: OpenAI,
-    messages: list,
-    model: str,
-    encoding_format: Literal["base64", "float"] = "float",
-    continue_final_message: bool = False,
-    add_special_tokens: bool = False,
-) -> CreateEmbeddingResponse:
-    return client.post(
-        "/embeddings",
-        cast_to=CreateEmbeddingResponse,
-        body={
-            "messages": messages,
-            "model": model,
-            "encoding_format": encoding_format,
-            "continue_final_message": continue_final_message,
-            "add_special_tokens": add_special_tokens,
-        },
-    )
-
+from typing import List, Dict, Any
 
 def encode_image(image_path: str) -> str:
-    """Convert image to base64"""
     with open(image_path, "rb") as f:
-        return base64.b64encode(f.read()).decode()
+        return base64.b64encode(f.read()).decode("utf-8")
 
+@dataclass
+class MultimodalEvalDataCollator:
+    data_args: Any
+    encode_side: str
 
-def main():
-    # Initialize client
-    client = OpenAI(api_key="EMPTY", base_url="http://localhost:8000/v1")
-    model = client.models.list().data[0].id
-    print(f"✅ Connected to model: {model}\n")
-
-    default_instruction = "Represent the user's input."
-    
-    response = create_chat_embeddings(
-        client,
-        messages=[
-            {
-                "role": "system",
-                "content": [{"type": "text", "text": default_instruction}],
-            },
-            {
-                "role": "user",
-                "content": [{"type": "text", "text": "A woman playing with her dog on a beach at sunset."}],
-            },
-            {
-                "role": "assistant",
-                "content": [{"type": "text", "text": ""}],
-            },
-        ],
-        model=model,
-        continue_final_message=True,  # Key parameter
-        add_special_tokens=True,
-    )
-    
-    embedding = response.data[0].embedding
-    print(f"Dimension: {len(embedding)}")
-    print(f"First 10 values: {embedding[:10]}\n")
-
-    # ========== 2. Pure Image Embedding ==========
-    print("🖼️  Test 2: Pure Image")
-    
-    image_path = "/nvme1/sora/lab/embedding/longvlm2vec/data/vlm2vec_eval/image-tasks/ObjectNet/image_s0000052.jpg"  # Replace with your image path
-    
-    if not os.path.exists(image_path):
-        print(f"⚠️  Image {image_path} not found, skipping\n")
-    else:
-        image_url = f"data:image/jpeg;base64,{encode_image(image_path)}"
+    def _get_image_base64(self, raw_image_data: Dict, index: int) -> str:
+        path = raw_image_data.get('paths', [None])[index]
+        img_bytes = raw_image_data.get('bytes', [None])[index]
         
-        response = create_chat_embeddings(
-            client,
-            messages=[
-                {
-                    "role": "system",
-                    "content": [{"type": "text", "text": default_instruction}],
-                },
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "image_url", "image_url": {"url": image_url}},
-                        {"type": "text", "text": ""},
-                    ],
-                },
-                {
-                    "role": "assistant",
-                    "content": [{"type": "text", "text": ""}],
-                },
-            ],
-            model=model,
-            continue_final_message=True,
-            add_special_tokens=True,
-        )
+        if path:
+            return encode_image(path)
+        elif img_bytes:
+            return base64.b64encode(img_bytes).decode("utf-8")
         
-        embedding = response.data[0].embedding
-        print(f"Dimension: {len(embedding)}")
-        print(f"First 10 values: {embedding[:10]}\n")
+        raise ValueError(f"No valid image source found at index {index}")
 
-    # ========== 3. Image-Text Mixed Embedding ==========
-    print("🖼️ + 📄 Test 3: Image-Text Mixed")
-    
-    if os.path.exists(image_path):
-        image_url = f"data:image/jpeg;base64,{encode_image(image_path)}"
+    def _get_batch_inputs(self, batch: List[Dict], text_key: str, image_key: str) -> List[List[Dict]]:
+
+        all_messages_list = []
+        for example in batch:
+            if not example: continue
+            
+            ex_texts = example[text_key]
+            ex_images = example[image_key]
+            
+            has_image = isinstance(ex_images, dict) or (
+                isinstance(ex_images, list) and len(ex_images) > 0 and isinstance(ex_images[0], dict)
+            )
+            
+            for text, raw_image_data in zip(ex_texts, ex_images if has_image else [None] * len(ex_texts)):
+                user_content = []
+                
+                if raw_image_data and 'paths' in raw_image_data:
+                    for i in range(len(raw_image_data['paths'])):
+                        base64_str = self._get_image_base64(raw_image_data, i)
+                        user_content.append({
+                            "type": "image_url", 
+                            "image_url": {"url": f"data:image/jpeg;base64,{base64_str}"}
+                        })
+                
+                user_content.append({"type": "text", "text": text})
+                messages = [
+                    {
+                        "role": "user",
+                        "content": user_content,
+                    },
+                    {
+                        "role": "assistant",
+                        "content": [{"type": "text", "text": ""}],
+                    },
+                ]
+                all_messages_list.append(messages)
         
-        response = create_chat_embeddings(
-            client,
-            messages=[
-                {
-                    "role": "system",
-                    "content": [{"type": "text", "text": default_instruction}],
-                },
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "image_url", "image_url": {"url": image_url}},
-                        {"type": "text", "text": "A woman shares a joyful moment with her golden retriever."},
-                    ],
-                },
-                {
-                    "role": "assistant",
-                    "content": [{"type": "text", "text": ""}],
-                },
-            ],
-            model=model,
-            continue_final_message=True,
-            add_special_tokens=True,
-        )
-        
-        embedding = response.data[0].embedding
-        print(f"Dimension: {len(embedding)}")
-        print(f"First 10 values: {embedding[:10]}\n")
+        return all_messages_list
 
-    # ========== 4. Similarity Calculation ==========
-    print("🔍 Test 4: Image-Text Similarity Calculation")
-    
-    # Get embeddings for two texts
-    texts = [
-        "A woman playing with her dog on a beach.",
-        "A man playing football in the park.",
-    ]
-    
-    embeddings = []
-    for text in texts:
-        response = create_chat_embeddings(
-            client,
-            messages=[
-                {"role": "system", "content": [{"type": "text", "text": default_instruction}]},
-                {"role": "user", "content": [{"type": "text", "text": text}]},
-                {"role": "assistant", "content": [{"type": "text", "text": ""}]},
-            ],
-            model=model,
-            continue_final_message=True,
-            add_special_tokens=True,
-        )
-        embeddings.append(response.data[0].embedding)
-    
-    # Calculate cosine similarity
-    def cosine_similarity(a, b):
-        return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
-    
-    sim = cosine_similarity(embeddings[0], embeddings[1])
-    print(f"Text 1 vs Text 2 similarity: {sim:.4f}")
-    print("\n✅ All tests completed!")
+    def __call__(self, examples: List[Dict]):
+        text_key = "query_text" if self.encode_side == 'qry' else "cand_text"
+        image_key = "query_image" if self.encode_side == 'qry' else "cand_image"
+        all_flattened_inputs = []
+        all_flattened_infos = []
+        for example in examples:
+            if not example: continue
+            current_example_inputs = self._get_batch_inputs([example], text_key, image_key)
+            num_sub_inputs = len(current_example_inputs)
+            all_flattened_inputs.extend(current_example_inputs)
+            all_flattened_infos.extend([example["dataset_infos"]] * num_sub_inputs)
+        return all_flattened_inputs, all_flattened_infos
+```
 
+请吧这个数据，改成可以当inputs的数据，注意：example的数据格式是
 
-if __name__ == "__main__":
-    main()
+```python
+    return {
+        "qry_inst":qry_inst, "query_text": query_texts, "query_image": query_images,
+        "cand_text": cand_texts, "cand_image": cand_images,"dataset_infos": dataset_infos
+    }
+```

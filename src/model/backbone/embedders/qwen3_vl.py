@@ -1,3 +1,4 @@
+
 import torch
 import torch.nn.functional as F
 import unicodedata
@@ -134,54 +135,42 @@ def sample_frames(frames: List[Union[str, Image.Image]], num_segments: int, max_
 
 # Define embedder class for processing inputs and generating embeddings
 class Qwen3VLEmbedder():
-def __init__(
-    self, 
-    model_name_or_path: str, 
-    max_length: int = MAX_LENGTH,
-    min_pixels: int = MIN_PIXELS,
-    max_pixels: int = MAX_PIXELS,
-    total_pixels: int = MAX_TOTAL_PIXELS,
-    fps: float = FPS,
-    num_frames: int = MAX_FRAMES,
-    max_frames: int = MAX_FRAMES,
-    default_instruction: str = "Represent the user's input.",
-    **kwargs
-):
-    self.max_length = max_length
-    self.min_pixels = min_pixels
-    self.max_pixels = max_pixels
-    self.total_pixels = total_pixels
-    self.fps = fps
-    self.num_frames = num_frames
-    self.max_frames = max_frames
-    self.default_instruction = default_instruction
-
-    # Check if device_map is provided (for multi-GPU/Tensor Parallel)
-    device_map = kwargs.get("device_map", None)
-    
-    if device_map is not None:
+    def __init__(
+        self, 
+        model_name_or_path: str, 
+        max_length: int = MAX_LENGTH,
+        min_pixels: int = MIN_PIXELS,
+        max_pixels: int = MAX_PIXELS,
+        total_pixels: int = MAX_TOTAL_PIXELS,
+        fps: float = FPS,
+        num_frames: int = MAX_FRAMES,
+        max_frames: int = MAX_FRAMES,
+        default_instruction: str = "Represent the user's input.",
+        **kwargs
+    ):
+        self.max_length = max_length
+        self.min_pixels = min_pixels
+        self.max_pixels = max_pixels
+        self.total_pixels = total_pixels
+        self.fps = fps
+        self.num_frames = num_frames
+        self.max_frames = max_frames
+        self.default_instruction = default_instruction
         # Multi-GPU mode: let device_map handle placement, don't call .to()
         self.model = Qwen3VLForEmbedding.from_pretrained(
-            model_name_or_path, 
-            trust_remote_code=True, 
-            **kwargs
-        )
+                model_name_or_path,
+                trust_remote_code=True,     
+                low_cpu_mem_usage=True, 
+                device_map="auto"
+            )
         # Get actual device from model (first parameter's device)
         self.device = next(self.model.parameters()).device
-    else:
-        # Single GPU mode: explicit device placement
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.model = Qwen3VLForEmbedding.from_pretrained(
-            model_name_or_path, 
-            trust_remote_code=True, 
-            **kwargs
-        ).to(self.device)
     
-    self.processor = Qwen3VLProcessor.from_pretrained(
-        model_name_or_path, 
-        padding_side='right'
-    )
-    self.model.eval()
+        self.processor = Qwen3VLProcessor.from_pretrained(
+            model_name_or_path, 
+            padding_side='right'
+        )
+        self.model.eval()
     @torch.no_grad()
     def forward(self, inputs: Dict[str, Any]) -> Dict[str, torch.Tensor]:
         outputs = self.model(**inputs)
@@ -212,28 +201,26 @@ def __init__(
 
     # Format input based on provided text, image, video, and instruction
     def format_model_input(
-        self, text: Optional[str] = None,
-        image: Optional[Union[str, Image.Image]] = None,
+        self, 
+        text: Optional[str] = None,
+        image: Optional[Union[str, Image.Image, List[Union[str, Image.Image]]]] = None,  # 支持列表
         video: Optional[Union[str, List[Union[str, Image.Image]]]] = None,
         instruction: Optional[str] = None,
         fps: Optional[float] = None,
         max_frames: Optional[int] = None
     ) -> List[Dict]:
 
-        # Ensure instruction ends with punctuation
         if instruction:
             instruction = instruction.strip()
             if instruction and not unicodedata.category(instruction[-1]).startswith('P'):
                 instruction = instruction + '.'
 
-        # Initialize conversation with system prompts
         content = []
         conversation = [
             {"role": "system", "content": [{"type": "text", "text": instruction or self.default_instruction}]},
             {"role": "user", "content": content}
         ]
 
-        # Add text, image, or video content to conversation
         if not text and not image and not video:
             content.append({'type': 'text', 'text': "NULL"})
             return conversation
@@ -255,7 +242,6 @@ def __init__(
             else:
                 raise TypeError(f"Unrecognized video type: {type(video)}")
 
-            # Add video input details to content
             if video_content:
                 content.append({
                     'type': 'video', 'video': video_content,
@@ -263,21 +249,27 @@ def __init__(
                 })
 
         if image:
-            image_content = None
-            if isinstance(image, Image.Image):
-                image_content = image
-            elif isinstance(image, str):
-                image_content = image if image.startswith(('http', 'oss')) else 'file://' + image
+            if isinstance(image, (str, Image.Image)):
+                image_list = [image]
             else:
-                raise TypeError(f"Unrecognized image type: {type(image)}")
+                image_list = image
+            
+            for img in image_list:
+                image_content = None
+                if isinstance(img, Image.Image):
+                    image_content = img
+                elif isinstance(img, str):
+                    image_content = img if img.startswith(('http', 'oss')) else 'file://' + img
+                else:
+                    raise TypeError(f"Unrecognized image type in list: {type(img)}")
 
-            # Add image input details to content
-            if image_content:
-                content.append({
-                    'type': 'image', 'image': image_content,
-                    "min_pixels": self.min_pixels,
-                    "max_pixels": self.max_pixels
-                })
+                if image_content:
+                    content.append({
+                        'type': 'image', 
+                        'image': image_content,
+                        "min_pixels": self.min_pixels,
+                        "max_pixels": self.max_pixels
+                    })
 
         if text:
             content.append({'type': 'text', 'text': text})
@@ -350,3 +342,5 @@ def __init__(
             embeddings = F.normalize(embeddings, p=2, dim=-1)
 
         return embeddings
+    
+

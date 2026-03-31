@@ -1,35 +1,40 @@
 import json
 import os
 import yaml
-import copy
+from typing import Dict, Any
 from longvlm2vec.src.data.tasks.base_eval_dataset import AutoEvalPairDataset, generate_cand_dataset
 
+
 class DataManager:
-    """
-    Orchestrates tasks and handles persistent storage (Input/Output/Scores).
-    """
-    def __init__(self, data_args):
-        self.data_args = data_args
-        self.dataset_configs = {}
+    """Orchestrates evaluation tasks and handles I/O paths."""
+    
+    def __init__(
+        self,
+        dataset_config: str,
+        data_basedir: str,
+        output_dir: str,
+        **kwargs,
+    ):
+        self.dataset_config = dataset_config
+        self.data_basedir = data_basedir
+        self.output_dir = output_dir
+        self.dataset_configs: Dict[str, Any] = {}
+        
         self.load_config()
 
     def load_config(self):
-        """Loads and resolves absolute paths for all datasets in the config."""
-        with open(self.data_args.dataset_config, 'r') as yaml_file:
-            self.dataset_configs = yaml.safe_load(yaml_file)
-        for dataset_name, task_config in self.dataset_configs.items():
+        """Load YAML and resolve absolute paths."""
+        with open(self.dataset_config, 'r') as f:
+            self.dataset_configs = yaml.safe_load(f)
+            
+        for _, cfg in self.dataset_configs.items():
             for key in ["image_root", "video_root", "frame_root", "clip_root", "data_path"]:
-                if key in task_config and task_config[key]:
-                    task_config[key] = os.path.join(self.data_args.data_basedir, task_config[key])
+                if key in cfg and cfg[key]:
+                    cfg[key] = os.path.join(self.data_basedir, cfg[key])
 
     def prepare_data(self):
-        """
-        A generator that yields (query_dataset, candidate_dataset) for each task.
-        Used by: next(data_mgr.prepare_data())
-        """
-        for dataset_name, task_config in self.dataset_configs.items():
-            full_eval_qry_dataset, corpus = AutoEvalPairDataset.instantiate(data_args=self.data_args, **task_config)
-            full_eval_cand_dataset = generate_cand_dataset(full_eval_qry_dataset, corpus)
-            eval_qry_dataset, eval_cand_dataset = full_eval_qry_dataset, full_eval_cand_dataset
-            yield eval_qry_dataset, eval_cand_dataset, dataset_name
-    
+        """Yield (query_dataset, candidate_dataset, dataset_name) for each task."""
+        for name, cfg in self.dataset_configs.items():
+            qry_dataset, corpus = AutoEvalPairDataset.instantiate(data_args=self, **cfg)
+            cand_dataset = generate_cand_dataset(qry_dataset, corpus)
+            yield qry_dataset, cand_dataset, name
