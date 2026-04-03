@@ -264,5 +264,4 @@ class RankingMetrics:
                                 break
                     rr_scores.append(reciprocal_rank)
                 score_dict[f"mrr@{k_val}"] = float(np.mean(rr_scores)) if rr_scores else 0.0
-
         return score_dict

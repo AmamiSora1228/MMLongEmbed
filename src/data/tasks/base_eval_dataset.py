@@ -68,6 +68,7 @@ def generate_cand_dataset(dataset, corpus):
     Used for generating candidate datasets.
     Flatten candidates, merge with corpus, deduplication
     """
+    idx = 0
     cand_rows = []
     all_cand_name = set()
     for row in dataset:
@@ -75,10 +76,11 @@ def generate_cand_dataset(dataset, corpus):
         for cand_text, cand_image, cand_name in zip(row["cand_text"], row["cand_image"], row["dataset_infos"]["cand_names"]):
             if cand_name not in all_cand_name:
                 cand_rows.append({
-                    "cand_text": [cand_text],
-                    "cand_image": [cand_image],
-                    "dataset_infos": {"cand_name": cand_name},
+                    "cand_text": cand_text,
+                    "cand_image": cand_image,
+                    "dataset_infos": {"cand_name": cand_name,"id":idx},
                 })
+                idx+=1
                 all_cand_name.add(cand_name)
 
     if corpus is not None:
@@ -89,8 +91,9 @@ def generate_cand_dataset(dataset, corpus):
                 cand_rows.append({
                     "cand_text": row["cand_text"],
                     "cand_image": row["cand_image"],
-                    "dataset_infos": {"cand_name": row["dataset_infos"]["cand_names"][0]},
+                    "dataset_infos": {"cand_name": row["dataset_infos"]["cand_names"][0],"id":idx},
                 })
+                idx+=1
                 all_cand_name.add(cand_name)
 
     cand_dataset = Dataset.from_list(cand_rows)

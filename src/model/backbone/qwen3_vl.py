@@ -34,7 +34,7 @@ class Qwen3VLEWorker(BaseModelWorker):
             raise RuntimeError("Model not deployed. Call .deploy() first.")
         
         with torch.no_grad():
-            embeddings = self.model.process([inputs], normalize=normalize)
+            embeddings = self.model.process(inputs, normalize=normalize)
             
         if isinstance(embeddings, torch.Tensor):
             embeddings = embeddings.cpu().tolist()

@@ -145,7 +145,7 @@ class Qwen3VLEmbedder():
         fps: float = FPS,
         num_frames: int = MAX_FRAMES,
         max_frames: int = MAX_FRAMES,
-        default_instruction: str = "Represent the user's input.",
+        default_instruction: str = "",
         **kwargs
     ):
         self.max_length = max_length
@@ -322,6 +322,7 @@ class Qwen3VLEmbedder():
 
     # Process inputs to generate normalized embeddings
     def process(self, inputs: List[Dict[str, Any]], normalize: bool = True) -> tuple:
+
         conversations = [self.format_model_input(
             text=ele.get('text'),
             image=ele.get('image'),
@@ -330,14 +331,10 @@ class Qwen3VLEmbedder():
             fps=ele.get('fps'),
             max_frames=ele.get('max_frames')
         ) for ele in inputs]
-
         processed_inputs = self._preprocess_inputs(conversations)
         processed_inputs = {k: v.to(self.model.device) for k, v in processed_inputs.items()}
-
         outputs = self.forward(processed_inputs)
         embeddings = self._pooling_last(outputs['last_hidden_state'], outputs['attention_mask'])
-
-        # Normalize the embeddings if specified
         if normalize:
             embeddings = F.normalize(embeddings, p=2, dim=-1)
 
