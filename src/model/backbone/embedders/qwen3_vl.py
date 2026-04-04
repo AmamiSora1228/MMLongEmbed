@@ -161,7 +161,9 @@ class Qwen3VLEmbedder():
                 model_name_or_path,
                 trust_remote_code=True,     
                 low_cpu_mem_usage=True, 
-                device_map="auto"
+                attn_implementation="flash_attention_2",
+                device_map="auto",
+                torch_dtype=torch.bfloat16
             )
         # Get actual device from model (first parameter's device)
         self.device = next(self.model.parameters()).device

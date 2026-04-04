@@ -15,7 +15,7 @@ requires-python = ">=3.10"
 
 
 dependencies = [
-"openai","datasets","imageio","qwen_vl_utils","pytrec_eval","sentence_transformers"
+"openai","datasets","imageio","qwen_vl_utils","pytrec_eval","sentence_transformers","torch"==2.8","transformers","accelerate"
 ]
 
 

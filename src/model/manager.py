@@ -202,7 +202,7 @@ class MultiGPUManager:
             try:
                 result = self.result_queue.get(timeout=1.0)
                 task_id, _, success, _, error = result
-                if task_id == -1:  # 初始化信号
+                if task_id == -1:  
                     if success:
                         initialized += 1
                     else:
@@ -229,7 +229,7 @@ class MultiGPUManager:
         query_ids: List[Any],
         output_file: Optional[str] = None,
         metadatas: Optional[List[Dict]] = None,
-        batch_size: int = 1,  # ✅ 已修复语法错误
+        batch_size: int = 2, 
         **kwargs
     ) -> List[Any]:
 

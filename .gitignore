@@ -9,6 +9,8 @@ build/*
 .settings/
 /data
 /exps
+/software
+
 
 # Executables
 *.swf

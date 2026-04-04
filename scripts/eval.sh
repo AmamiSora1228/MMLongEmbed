@@ -5,17 +5,19 @@ DATA_BASEDIR="/storage/lcm_lab/sora/lab/embedding/longvlm2vec/data/vlm2vec_eval"
 OUTPUT_BASEDIR="/storage/lcm_lab/sora/lab/embedding/longvlm2vec/exps"
 EVAL_SCRIPT="/storage/lcm_lab/sora/lab/embedding/longvlm2vec/scripts/eval.py"
 
+OUTPUT_BASEDIR="/storage/lcm_lab/sora/lab/embedding/longvlm2vec/exps"
+DATASET_CONFIG="/storage/lcm_lab/sora/lab/embedding/longvlm2vec/configs/vlm2vec_eval/image.yaml" 
+
+
 # GPU & Inference Config
-GPU_IDS="6,7"
+GPU_IDS="1,2,3,4,5,6,7,8"
 BATCH_SIZE=100
-TENSOR_PARALLEL_SIZE=2
+TENSOR_PARALLEL_SIZE=8
 DTYPE="bfloat16"
-MAX_LENGTH=2000
+MAX_LENGTH=32768
 
 declare -a MODELS=(
-    "jinaai:/storage/lcm_lab/sora/lab/embedding/model/jina-embeddings-v4:jinaai"
-    # "qwen3_vl_2b:/storage/lcm_lab/sora/lab/embedding/model/Qwen3-VL-Embedding-2B:qwen3_vl"
-    # "qwen3_vl_8b:/storage/lcm_lab/sora/lab/embedding/model/Qwen3-VL-Embedding-8B:qwen3_vl"
+    "mllama:/storage/lcm_lab/sora/lab/embedding/model/mmE5-mllama-11b-instruct:llama_v"
 
 )
 
