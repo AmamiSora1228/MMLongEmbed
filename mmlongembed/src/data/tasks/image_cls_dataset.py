@@ -2,7 +2,7 @@ import os
 import sys
 
 from datasets import load_dataset
-from longvlm2vec.src.data.tasks.base_eval_dataset import AutoEvalPairDataset, add_metainfo_hook
+from mmlongembed.src.data.tasks.base_eval_dataset import AutoEvalPairDataset, add_metainfo_hook
 
 
 @add_metainfo_hook

@@ -15,7 +15,7 @@ def last_pooling(last_hidden_state, attention_mask, normalize=True):
         reps = torch.nn.functional.normalize(reps, p=2, dim=-1)
     return reps
 
-class LlamaVisionEmbedderWorker(BaseModelWorker): 
+class MllamaEmbedderWorker(BaseModelWorker): 
     def deploy(self, **kwargs):
         logger.info(f"Loading processor and model from {self.model_name_or_path}...")
         self.processor = AutoProcessor.from_pretrained(self.model_name_or_path)
@@ -46,6 +46,8 @@ class LlamaVisionEmbedderWorker(BaseModelWorker):
 
         inputs = self.processor(
             text=batch_prompts, 
+            truncation=True,
+            max_length=self.max_length,
             **processor_kwargs
         ).to(self.device)
         

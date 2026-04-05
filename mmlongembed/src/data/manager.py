@@ -2,8 +2,8 @@ import json
 import os
 import yaml
 from typing import Dict, Any
-from longvlm2vec.src.data.tasks.base_eval_dataset import AutoEvalPairDataset, generate_cand_dataset
-from longvlm2vec.src.utils.decorators import timer
+from mmlongembed.src.data.tasks.base_eval_dataset import AutoEvalPairDataset, generate_cand_dataset
+from mmlongembed.src.utils.decorators import timer
 from typing import Optional, Dict, Any
 class DataManager:
     """Orchestrates evaluation tasks and handles I/O paths."""

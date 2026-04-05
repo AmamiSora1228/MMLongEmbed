@@ -1,7 +1,7 @@
 import torch
 import logging
 from typing import List, Dict, Any
-from longvlm2vec.src.model.backbone.embedders.qwen3_vl import Qwen3VLEmbedder
+from mmlongembed.src.model.backbone.embedders.qwen3_vl import Qwen3VLEmbedder
 from .base import BaseModelWorker
 
 logger = logging.getLogger(__name__)

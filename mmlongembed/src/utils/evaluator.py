@@ -4,7 +4,7 @@ import json
 import numpy as np
 import torch
 from typing import Any
-from longvlm2vec.src.utils.metrics import RankingMetrics
+from mmlongembed.src.utils.metrics import RankingMetrics
 
 
 
@@ -107,7 +107,6 @@ class Evaluator:
         metrics = RankingMetrics(self.metrics_list)
         results = metrics.evaluate(pred_dicts)
         
-        # Convert to percentage with 3 decimal places
         for i in results:
             results[i] = round(results[i] * 100, 3)
         return results

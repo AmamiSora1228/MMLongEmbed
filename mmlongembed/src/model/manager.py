@@ -10,9 +10,9 @@ from torch.utils.data import DataLoader
 from multiprocessing import Process, Queue, Event, set_start_method
 from typing import List, Dict, Any, Optional
 from tqdm import tqdm
-from longvlm2vec.src.data.collator import MultimodalEvalDataCollator
-from longvlm2vec.src.model.backbone import WORKER_REGISTRY
-from longvlm2vec.src.utils.decorators import timer
+from mmlongembed.src.data.collator import MultimodalEvalDataCollator
+from mmlongembed.src.model.backbone import WORKER_REGISTRY
+from mmlongembed.src.utils.decorators import timer
 
 logger = logging.getLogger("MultiGPUManager")
 set_start_method('spawn', force=True)
@@ -218,7 +218,6 @@ class MultiGPUManager:
         logger.info(f"All {initialized} workers ready")
     
     def _sync_write(self, output_file: str, data: dict):
- 
         with self.file_lock:
             with open(output_file, "a", encoding="utf-8") as f:
                 f.write(json.dumps(data, ensure_ascii=False) + "\n")
@@ -229,7 +228,7 @@ class MultiGPUManager:
         query_ids: List[Any],
         output_file: Optional[str] = None,
         metadatas: Optional[List[Dict]] = None,
-        batch_size: int = 2, 
+        batch_size: int = 1, 
         **kwargs
     ) -> List[Any]:
 
@@ -315,7 +314,7 @@ class MultiGPUManager:
         logger.info(f"Done: {completed_count[0]} success, {failed_count[0]} failed")
         return results
     
-    def run_inference(self, dataset,batch_size,data_args,output_path,side):
+    def run_inference(self,dataset,model_args,data_args,output_path,side):
         output_path = os.path.join(output_path, f"{side}.jsonl")
         processed_ids = self.get_processed_ids(output_path)
         if len(processed_ids) > 0:
@@ -328,7 +327,7 @@ class MultiGPUManager:
         collate_fn = MultimodalEvalDataCollator(data_args, side)
         loader = DataLoader(
             dataset=dataset,
-            batch_size=batch_size,
+            batch_size=model_args.dispatch_batch_size,
             shuffle=False,
             collate_fn=collate_fn,
             num_workers=4,       
@@ -342,7 +341,8 @@ class MultiGPUManager:
                 inputs=batch_inputs,
                 query_ids=ids,          
                 output_file=output_path,
-                metadatas=dataset_infos  
+                metadatas=dataset_infos,
+                batch_size=model_args.infer_batch_size,
             )
     
     def get_processed_ids(self,file_path: str) -> set:

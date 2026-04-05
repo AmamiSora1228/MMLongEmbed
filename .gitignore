@@ -8,8 +8,9 @@ build/*
 # Other files and folders
 .settings/
 /data
-/exps
+/outputs
 /software
+/test
 
 
 # Executables

@@ -1,9 +1,9 @@
 [build-system]
-requires = ["setuptools>=40.8.0", "wheel"]
+requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "longvlm2vec"
+name = "mmlongembed"
 version = "0.1.0"
 description = "A library with multi-process functionality for training and evaluating large models."
 authors = [
@@ -12,16 +12,25 @@ authors = [
 readme = "README.md"
 requires-python = ">=3.10"
 
-
-
 dependencies = [
-"openai","datasets","imageio","qwen_vl_utils","pytrec_eval","sentence_transformers","torch"==2.8","transformers","accelerate"
+    "openai",
+    "datasets",
+    "imageio",
+    "qwen-vl-utils",
+    "pytrec_eval",
+    "sentence-transformers",
+    "torch>=2.8.0",
+    "transformers",
+    "accelerate"
 ]
-
 
 [tool.setuptools]
 package-dir = {"" = "."} 
-[tool.setuptools.packages.find]
-where = [".."]
-include = ["longvlm2vec"] 
 
+[project.scripts]
+"mmlongembed.eval" = "mmlongembed.eval:main"
+
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["mmlongembed*"]

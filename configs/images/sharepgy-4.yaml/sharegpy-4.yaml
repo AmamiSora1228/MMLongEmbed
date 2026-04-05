@@ -1,0 +1,6 @@
+sharegpt:
+    dataset_parser: sharegpt
+    dataset_name: ShareGPT-4o-Image
+    data_path: /storage/lcm_lab/sora/lab/embedding/longvlm2vec/data/ShareGPT-4o-Image/instruct2.jsonl
+    image_root: /storage/lcm_lab/sora/lab/embedding/longvlm2vec/data/images
+    eval_type: local
