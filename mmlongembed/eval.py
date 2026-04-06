@@ -22,7 +22,9 @@ def main():
     
     parser = HfArgumentParser((DataArguments, ModelArguments))
     data_args, model_args = parser.parse_args_into_dataclasses()
-
+    if not data_args.output_dir:data_args.output_dir = str(PROJECT_ROOT / "outputs")
+    if not data_args.data_basedir:data_args.data_basedir = str(PROJECT_ROOT / "data")
+    print(data_args.data_basedir)
     # Initialize manager and data loader
     manager = MultiGPUManager(**asdict(model_args))
     data_mgr = DataManager(**asdict(data_args))
@@ -31,8 +33,6 @@ def main():
     try:
         for eval_qry_dataset, eval_cand_dataset, dataset_name in data_mgr.prepare_data():
             dataset_start_time = time.time()
-            if not data_args.output_dir:data_args.output_dir = str(PROJECT_ROOT / "outputs")
-            if not data_args.data_basedir:data_args.data_basedir = str(PROJECT_ROOT / "data")
             output_path = os.path.join(data_args.output_dir, os.path.basename(model_args.model_name_or_path), dataset_name)
             os.makedirs(output_path, exist_ok=True)
             

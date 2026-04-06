@@ -1,69 +1,45 @@
+
+import json
 import os
-import sys
+from pathlib import Path
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
+from mmlongembed.src.data.tasks.base_eval_dataset import AutoEvalPairDataset
 
-from datasets import load_dataset
-from mmlongembed.src.data.tasks.base_eval_dataset import AutoEvalPairDataset, add_metainfo_hook
+# Resolve project root (4 levels up from this file)
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
 
+def _prepend_root(img_data, root: Path):
+    """
+    Recursively attach root path to image filenames.
+    Works for single strings or lists of paths.
+    """
+    if isinstance(img_data, list):
+        return [_prepend_root(i, root) for i in img_data]
+    return str(root / img_data) if isinstance(img_data, str) else img_data
 
-@add_metainfo_hook
-def data_prepare(batch_dict, *args, **kwargs):
-    image_root = kwargs['image_root']
-    query_texts, query_images, cand_texts, cand_images, dataset_infos, idx = [], [], [], [], [], 0
-    qry_insts = []
- 
-    for qry_inst, qry_text, qry_img_path, tgt_texts in (
-            zip(batch_dict['qry_inst'], batch_dict['qry_text'], batch_dict['qry_img_path'], batch_dict['tgt_text'])):
-        qry_inst_clean = qry_inst.replace("<|image_1|>", "") if qry_inst else ""
-        # to stay consistent with v1 eval
-
-        qry_insts.append(qry_inst_clean)
-        query_texts.append(qry_text)  
-
-        if isinstance(tgt_texts, str):
-            tgt_texts = [tgt_texts]
-        elif not isinstance(tgt_texts, list):
-            tgt_texts = list(tgt_texts) if tgt_texts else []
-            
-        qry_img_path = os.path.join(image_root, qry_img_path) if qry_img_path else None
-        query_images.append({"bytes": [None], "paths": [qry_img_path]})
-        cand_texts.append(tgt_texts)
-        cand_images.append([
-                {"bytes": [None], "paths": [None]} 
-                for _ in tgt_texts
-            ])
-        dataset_infos.append({
-            "cand_names": tgt_texts,
-            "label_name": tgt_texts[0] if tgt_texts else "",
-            "id":idx
-        })
-        idx+=1
-
-    return {
-        "qry_inst": qry_insts, 
-        "query_text": query_texts, 
-        "query_image": query_images,
-        "cand_text": cand_texts, 
-        "cand_image": cand_images,
-        "dataset_infos": dataset_infos
-    }
-
-
-
-
-DATASET_PARSER_NAME = "image_cls"
-DATASET_HF_PATH = "ziyjiang/MMEB_Test_Instruct"
-@AutoEvalPairDataset.register(DATASET_PARSER_NAME)
-def load_image_cls_dataset( *args, **kwargs):
+@AutoEvalPairDataset.register("image_cls")
+def load_image_cls_dataset(**kwargs):
+    # 1. Setup paths (Using Path objects for cleaner joining)
     dataset_name = kwargs["dataset_name"]
-    dataset = load_dataset(DATASET_HF_PATH, dataset_name, split="test")
-    num_sample_per_subset = kwargs.get("num_sample_per_subset", sys.maxsize)
-    if num_sample_per_subset is not None and type(num_sample_per_subset) is str and num_sample_per_subset.isdigit():
-        num_sample_per_subset = int(num_sample_per_subset)
-    if num_sample_per_subset < dataset.num_rows:
-        dataset = dataset.select(range(num_sample_per_subset))
-        print(f"Subsample to {len(dataset)} samples")
-    dataset = dataset.map(lambda x: data_prepare(x, **kwargs), batched=True,
-                          batch_size=len(dataset), num_proc=1,
-                          drop_last_batch=False, load_from_cache_file=False)
-    dataset = dataset.select_columns(["qry_inst","query_text", "query_image", "cand_text", "cand_image", "dataset_infos"])
+    image_root = Path(kwargs["data_basedir"]) / kwargs.get("image_dir", "")
+    anno_file = Path(kwargs["data_basedir"]) / kwargs["anno_dir"] / f"{dataset_name}.jsonl" 
+
+    # 2. Load JSONL data
+    with open(anno_file, 'r', encoding='utf-8') as f:
+        dataset = [json.loads(line) for line in f]
+
+    # 3. Inject absolute paths into image fields
+    for item in dataset:
+        for field in ["query_image", "cand_image"]:
+            if item.get(field):
+                item[field] = _prepend_root(item[field], image_root)
+
+    # 4. Handle subsampling
+    limit = kwargs.get("num_sample_per_subset")
+    if limit and str(limit).isdigit():
+        limit = int(limit)
+        if limit < len(dataset):
+            dataset = dataset[:limit]
+            print(f">>> Subsampled dataset to {len(dataset)} samples")
+
     return dataset, None
