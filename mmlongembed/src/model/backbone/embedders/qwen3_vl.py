@@ -4,7 +4,7 @@ import torch.nn.functional as F
 import unicodedata
 import numpy as np
 import logging
-
+import copy 
 from PIL import Image
 from dataclasses import dataclass
 from typing import Optional, List, Union, Dict, Any
@@ -24,7 +24,7 @@ MAX_LENGTH = 8192
 IMAGE_BASE_FACTOR = 16
 IMAGE_FACTOR = IMAGE_BASE_FACTOR * 2
 MIN_PIXELS = 4 * IMAGE_FACTOR * IMAGE_FACTOR
-MAX_PIXELS = 1800 * IMAGE_FACTOR * IMAGE_FACTOR
+MAX_PIXELS = 8500 * IMAGE_FACTOR * IMAGE_FACTOR 
 FPS = 1
 MAX_FRAMES = 64
 FRAME_MAX_PIXELS = 768 * IMAGE_FACTOR * IMAGE_FACTOR
@@ -145,9 +145,11 @@ class Qwen3VLEmbedder():
         fps: float = FPS,
         num_frames: int = MAX_FRAMES,
         max_frames: int = MAX_FRAMES,
+        gpu_id: str="1",
         default_instruction: str = "",
         **kwargs
     ):
+        self.gpu_id = gpu_id
         self.max_length = max_length
         self.min_pixels = min_pixels
         self.max_pixels = max_pixels
@@ -162,11 +164,13 @@ class Qwen3VLEmbedder():
                 trust_remote_code=True,     
                 low_cpu_mem_usage=True, 
                 attn_implementation="flash_attention_2",
-                device_map="auto",
+                device_map=f"auto",
                 torch_dtype=torch.bfloat16
             )
+  
         # Get actual device from model (first parameter's device)
         self.device = next(self.model.parameters()).device
+        print(self.device)
     
         self.processor = Qwen3VLProcessor.from_pretrained(
             model_name_or_path, 
@@ -201,114 +205,106 @@ class Qwen3VLEmbedder():
                 non_special_kept_count += 1
         return final_token_ids
 
-    # Format input based on provided text, image, video, and instruction
-    def format_model_input(
-        self, 
-        text: Optional[str] = None,
-        image: Optional[Union[str, Image.Image, List[Union[str, Image.Image]]]] = None,  # 支持列表
-        video: Optional[Union[str, List[Union[str, Image.Image]]]] = None,
-        instruction: Optional[str] = None,
-        fps: Optional[float] = None,
-        max_frames: Optional[int] = None
-    ) -> List[Dict]:
+    # 记得在文件开头导入
 
+    def format_model_input(self, ele: Dict[str, Any]) -> List[Dict[str, Any]]:
+        # 🌟 必须深拷贝，防止污染原始数据
+        content = list(copy.deepcopy(ele['content_list']))
+        
+        # 🌟 核心修复：给运行时的每一张图片重新装上“尺子”！
+        for item in content:
+            if item.get("type") == "image":
+                item["min_pixels"] = self.min_pixels
+                item["max_pixels"] = self.max_pixels
+                
+        instruction = ele.get('instruction')
         if instruction:
-            instruction = instruction.strip()
-            if instruction and not unicodedata.category(instruction[-1]).startswith('P'):
-                instruction = instruction + '.'
-
-        content = []
-        conversation = [
-            {"role": "system", "content": [{"type": "text", "text": instruction or self.default_instruction}]},
-            {"role": "user", "content": content}
+            content.append({"type": "text", "text": instruction})
+        return [
+            {
+                "role": "user",
+                "content": content
+            }
         ]
 
-        if not text and not image and not video:
-            content.append({'type': 'text', 'text': "NULL"})
-            return conversation
 
-        if video:
-            video_content = None
-            video_kwargs = { 'total_pixels': self.total_pixels }
-            if isinstance(video, list):
-                video_content = video
-                if self.num_frames is not None or self.max_frames is not None:
-                    video_content = sample_frames(video_content, self.num_frames, self.max_frames)
-                video_content = [
-                    ('file://' + ele if isinstance(ele, str) else ele) 
-                    for ele in video_content
-                ]
-            elif isinstance(video, str):
-                video_content = video if video.startswith(('http://', 'https://')) else 'file://' + video
-                video_kwargs = {'fps': fps or self.fps, 'max_frames': max_frames or self.max_frames,}
-            else:
-                raise TypeError(f"Unrecognized video type: {type(video)}")
-
-            if video_content:
-                content.append({
-                    'type': 'video', 'video': video_content,
-                    **video_kwargs
-                })
-
-        if image:
-            if isinstance(image, (str, Image.Image)):
-                image_list = [image]
-            else:
-                image_list = image
-            
-            for img in image_list:
-                image_content = None
-                if isinstance(img, Image.Image):
-                    image_content = img
-                elif isinstance(img, str):
-                    image_content = img if img.startswith(('http', 'oss')) else 'file://' + img
-                else:
-                    raise TypeError(f"Unrecognized image type in list: {type(img)}")
-
-                if image_content:
-                    content.append({
-                        'type': 'image', 
-                        'image': image_content,
-                        "min_pixels": self.min_pixels,
-                        "max_pixels": self.max_pixels
-                    })
-
-        if text:
-            content.append({'type': 'text', 'text': text})
-
-        return conversation
-
-    # Preprocess input conversations for model consumption
     def _preprocess_inputs(self, conversations: List[List[Dict]]) -> Dict[str, torch.Tensor]:
         text = self.processor.apply_chat_template(
             conversations, add_generation_prompt=True, tokenize=False
         )
 
         try:
-            images, video_inputs, video_kwargs = process_vision_info(
+            # process_vision_info returns a flat list of images/videos for the entire batch
+            images_flat, video_inputs_flat, video_kwargs = process_vision_info(
                 conversations, image_patch_size=16,
                 return_video_metadata=True, return_video_kwargs=True
             )
+            
+            # --- FIX: Group flat images and videos back into batch-specific sub-lists ---
+            images = []
+            videos = []
+            video_metadata = []
+            
+            img_idx = 0
+            vid_idx = 0
+            
+            for conv in conversations:
+                # Count the number of images and videos in this specific conversation
+                img_count = 0
+                vid_count = 0
+                for message in conv:
+                    if isinstance(message.get("content"), list):
+                        for item in message["content"]:
+                            if item.get("type") == "image":
+                                img_count += 1
+                            elif item.get("type") == "video":
+                                vid_count += 1
+                
+                # Append images for this batch item
+                if images_flat and img_count > 0:
+                    images.append(images_flat[img_idx : img_idx + img_count])
+                    img_idx += img_count
+                else:
+                    images.append([])
+                # Append videos for this batch item
+                if video_inputs_flat and vid_count > 0:
+                    batch_vids = video_inputs_flat[vid_idx : vid_idx + vid_count]
+                    vids, v_meta = zip(*batch_vids)
+                    videos.append(list(vids))
+                    video_metadata.append(list(v_meta))
+                    vid_idx += vid_count
+                else:
+                    videos.append([])
+                    video_metadata.append([])
+
+            # If the entire batch has no images/videos, set to None
+            if all(not imgs for imgs in images):
+                images = None
+            if all(not vids for vids in videos):
+                videos = None
+                video_metadata = None
+
         except Exception as e:
             logger.error(f"Error in processing vision info: {e}")
             images = None
-            video_inputs = None
+            videos = None
+            video_metadata = None
             video_kwargs = {'do_sample_frames': False}
             text = self.processor.apply_chat_template(
                 [{'role': 'user', 'content': [{'type': 'text', 'text': 'NULL'}]}], 
                 add_generation_prompt=True, tokenize=False
             )
 
-        if video_inputs is not None:
-            videos, video_metadata = zip(*video_inputs)
-            videos = list(videos)
-            video_metadata = list(video_metadata)
-        else:
-            videos, video_metadata = None, None
-
         inputs = self.processor(
-            text=text, images=images, videos=videos, video_metadata=video_metadata, truncation=True, 
-            max_length=self.max_length, padding=True, do_resize=False, return_tensors='pt',
+            text=text, 
+            images=images, 
+            videos=videos, 
+            video_metadata=video_metadata, 
+            truncation=True, 
+            max_length=self.max_length, 
+            padding=True, 
+            do_resize=False, 
+            return_tensors='pt',
             **video_kwargs
         )
         return inputs
@@ -323,23 +319,15 @@ class Qwen3VLEmbedder():
         return hidden_state[row, col]
 
     # Process inputs to generate normalized embeddings
-    def process(self, inputs: List[Dict[str, Any]], normalize: bool = True) -> tuple:
-
-        conversations = [self.format_model_input(
-            text=ele.get('text'),
-            image=ele.get('image'),
-            video=ele.get('video'),
-            instruction=ele.get('instruction'),
-            fps=ele.get('fps'),
-            max_frames=ele.get('max_frames')
-        ) for ele in inputs]
+    def process(self, inputs: List[Dict[str, Any]], normalize: bool = True) -> torch.Tensor:
+        conversations = [self.format_model_input(ele) for ele in inputs]
         processed_inputs = self._preprocess_inputs(conversations)
         processed_inputs = {k: v.to(self.model.device) for k, v in processed_inputs.items()}
         outputs = self.forward(processed_inputs)
         embeddings = self._pooling_last(outputs['last_hidden_state'], outputs['attention_mask'])
+        
         if normalize:
             embeddings = F.normalize(embeddings, p=2, dim=-1)
 
         return embeddings
-    
 

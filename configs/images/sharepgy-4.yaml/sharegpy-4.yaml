@@ -1,5 +1,0 @@
-sharegpt:
-    dataset_parser: image_cls
-    dataset_name: ShareGPT-4o-Image
-    anno_dir: instruction
-    image_dir: images

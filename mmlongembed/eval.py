@@ -16,34 +16,34 @@ from mmlongembed.src.utils.evaluator import Evaluator
 from mmlongembed.src.model.manager import MultiGPUManager
 from mmlongembed.src.arguments import DataArguments, ModelArguments
 
+# 最短但语义清晰
+BATCH_BY_LENGTH = {
+    "32k": 2, "16k": 4, "8k": 4, "4k": 8, "2k": 16, "1k": 32
+}
 def main():
     """Main entry point"""
     total_start_time = time.time()
-    
     parser = HfArgumentParser((DataArguments, ModelArguments))
     data_args, model_args = parser.parse_args_into_dataclasses()
     if not data_args.output_dir:data_args.output_dir = str(PROJECT_ROOT / "outputs")
     if not data_args.data_basedir:data_args.data_basedir = str(PROJECT_ROOT / "data")
-    print(data_args.data_basedir)
     # Initialize manager and data loader
     manager = MultiGPUManager(**asdict(model_args))
     data_mgr = DataManager(**asdict(data_args))
     manager.deploy_all()
 
     try:
-        for eval_qry_dataset, eval_cand_dataset, dataset_name in data_mgr.prepare_data():
+        for eval_qry_dataset, eval_cand_dataset, dataset_parser,dataset_name,length in data_mgr.prepare_data():
             dataset_start_time = time.time()
-            output_path = os.path.join(data_args.output_dir, os.path.basename(model_args.model_name_or_path), dataset_name)
-            os.makedirs(output_path, exist_ok=True)
-            
-            print(f"\n📊 [Task] Processing dataset: {dataset_name}")
+            model_args.infer_batch_size = BATCH_BY_LENGTH[length]
+            output_path = os.path.join(data_args.output_dir, os.path.basename(model_args.model_name_or_path), dataset_parser, dataset_name, length)
+            print(f"\n📊 [Task] Processing dataset: {dataset_parser}_{dataset_name}_{length}")
             print(f"  Query size: {len(eval_qry_dataset)}, Candidate size: {len(eval_cand_dataset)}")
             print(f"  Dispatch Size per GPU: {model_args.dispatch_batch_size}")
             print(f"  Model Inference Batch: {model_args.infer_batch_size}")
 
             manager.run_inference(eval_qry_dataset, model_args, data_args, output_path, side="qry")
             manager.run_inference(eval_cand_dataset, model_args, data_args, output_path, side="cand")
-
             # Evaluate metrics
             evaluator = Evaluator(device=int(model_args.gpu_ids.split(",")[0]))
             evaluator.load_embeddings(os.path.join(output_path, "qry.jsonl"), os.path.join(output_path, "cand.jsonl"))

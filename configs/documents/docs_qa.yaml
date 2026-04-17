@@ -1,0 +1,145 @@
+
+# hop1_1k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop1_2k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop1_4k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop1_8k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop1_16k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop1_32k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop2_1k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop2_2k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop2_4k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop2_8k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop2_16k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop2_32k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop3_1k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop3_2k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop3_4k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop3_8k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop3_16k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+# hop3_32k:
+#     dataset_parser: docs_qa
+#     anno_dir: instruction
+#     image_dir: images
+hop1_random_1k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop1_random_2k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop1_random_4k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop1_random_8k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop1_random_16k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop1_random_32k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop2_random_1k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop2_random_2k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop2_random_4k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop2_random_8k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop2_random_16k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop2_random_32k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop3_random_1k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop3_random_2k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop3_random_4k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop3_random_8k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop3_random_16k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images
+hop3_random_32k:
+  dataset_parser: docs_qa_random
+  anno_dir: instruction
+  image_dir: images

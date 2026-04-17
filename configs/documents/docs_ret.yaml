@@ -1,0 +1,286 @@
+# ================== Depth 0% ==================
+d0_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d0_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d0_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d0_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d0_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d0_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+# ================== Depth 10% ==================
+d10_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d10_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d10_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d10_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d10_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d10_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+# ================== Depth 20% ==================
+d20_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d20_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d20_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d20_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d20_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d20_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+# ================== Depth 30% ==================
+d30_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d30_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d30_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d30_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d30_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d30_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+# ================== Depth 40% ==================
+d40_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d40_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d40_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d40_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d40_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d40_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+# ================== Depth 50% ==================
+d50_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d50_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d50_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d50_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d50_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d50_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+# ================== Depth 60% ==================
+d60_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d60_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d60_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d60_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d60_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d60_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+# ================== Depth 70% ==================
+d70_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d70_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d70_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d70_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d70_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d70_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+# ================== Depth 80% ==================
+d80_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d80_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d80_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d80_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d80_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d80_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+# ================== Depth 90% ==================
+d90_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d90_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d90_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d90_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d90_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d90_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+
+
+# ================== Depth 100% ==================
+d100_1k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d100_2k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d100_4k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d100_8k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d100_16k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images
+d100_32k:
+  dataset_parser: docs_ret
+  anno_dir: instruction
+  image_dir: images

@@ -1,2 +1,0 @@
-
-from .image_cls_dataset import load_image_cls_dataset
