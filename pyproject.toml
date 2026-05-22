@@ -13,24 +13,25 @@ readme = "README.md"
 requires-python = ">=3.10"
 
 dependencies = [
-    "openai",
-    "datasets",
-    "imageio",
-    "qwen-vl-utils",
-    "pytrec_eval",
-    "sentence-transformers",
-    "torch>=2.8.0",
-    "transformers",
-    "accelerate"
+    # "torch==2.8.0",
+    # "torchvision",
+    "transformers>=4.45.0",
+    "accelerate>=0.30.0",
+    "datasets>=2.14.0",
+    "sentence-transformers>=2.2.0",
+    "openai>=1.0.0",
+    "peft>=0.8.0",
+    "matplotlib>=3.7.0",
+    "seaborn>=0.12.0",
+    "imageio>=2.31.0",
+    # "qwen-vl-utils",  
+    # "qwen_omni_utils",
+    "scikit-image",
+    "timm"
 ]
-
-[tool.setuptools]
-package-dir = {"" = "."} 
 
 [project.scripts]
 "mmlongembed.eval" = "mmlongembed.eval:main"
 
-
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["mmlongembed*"]
+[tool.setuptools]
+packages = ["mmlongembed"]

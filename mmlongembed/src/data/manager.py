@@ -13,25 +13,28 @@ PROJECT_ROOT = Path(__file__).resolve().parents[4]
 
 def _prepend_to_content_list(content_list, root: Path):
     """
-    Traverse the standardized content list; if an item is an image with a relative path, 
+    Traverse the standardized content list; if an item is an image with a relative path,
     prepend the root directory.
+    Supports both a single dict and a list of dicts.
     """
     if not content_list:
         return
-        
+
+    if isinstance(content_list, dict):
+        content_list = [content_list]
+
     for item in content_list:
         if item.get("type") == "image" and item.get("image"):
             img_path = str(item["image"])
-            # Defensive programming: skip path concatenation if the path is absolute, 
+            # Defensive programming: skip path concatenation if the path is absolute,
             # a network URL, or starts with file://
             if not img_path.startswith(('http', 'oss', 'file://', '/')):
                 item["image"] = str(root / img_path)
 
-def load_dataset(**kwargs):
+def load_dataset(is_video,**kwargs):
     # 1. Setup paths
-    match = re.match(r"^(.+)_(\d+k(?:_plus)?)$", kwargs["dataset_name"])
-    image_root = Path(kwargs["data_basedir"]) / kwargs.get("image_dir", "")
-    anno_file = Path(kwargs["data_basedir"]) / kwargs["anno_dir"] / kwargs["dataset_parser"] / kwargs["dataset_name"] /f"{kwargs['length']}.jsonl" 
+    image_root = Path(kwargs["data_basedir"]) / kwargs.get("image_dir", "") 
+    anno_file = Path(kwargs["data_basedir"]) / kwargs["anno_dir"] / kwargs["dataset_name"]  / f'{kwargs["subset_name"]}.jsonl'
 
     # 2. Load JSONL data
     with open(anno_file, 'r', encoding='utf-8') as f:
@@ -57,7 +60,7 @@ def load_dataset(**kwargs):
             print(f">>> Subsampled dataset to {len(dataset)} samples")
 
     return dataset, None
-
+VideTask = ["time","action_understanding"]
 class DataManager:
     """Orchestrates evaluation tasks and handles I/O paths."""
     
@@ -66,29 +69,33 @@ class DataManager:
         dataset_config: str,
         data_basedir: str,
         output_dir: str,
+        max_frames: int,
         **kwargs,
     ):
         self.dataset_config = dataset_config
         self.data_basedir = data_basedir
         self.output_dir = output_dir
         self.dataset_configs: Dict[str, Any] = {}
-        
+        self.max_frames = max_frames
+    
         self.load_config()
 
     def load_config(self):
         """Load YAML and resolve absolute paths."""
+        print(self.dataset_config)
         with open(self.dataset_config, 'r') as f:
             self.dataset_configs = yaml.safe_load(f)
+        self.task_name = self.dataset_config.split("/")[-2]
             
 
     def prepare_data(self):
-        """Yield (query_dataset, candidate_dataset, dataset_name) for each task."""
+        """Yield (query_dataset, candidate_dataset, task) for each task."""
         for name, cfg in self.dataset_configs.items():
-            match = re.match(r"^(.+)_(\d+k(?:_plus)?)$", name)
-            dataset_name, length = match.groups()
-            cfg["dataset_name"]=dataset_name
-            cfg["length"]=length
+            if "scope" in cfg:scope = cfg["scope"]
+            else:scope="global"
+            cfg["subset_name"]=name
             cfg["data_basedir"]=self.data_basedir
-            qry_dataset, corpus = load_dataset(**cfg)
-            cand_dataset = generate_cand_dataset(qry_dataset, corpus)
-            yield qry_dataset, cand_dataset, cfg["dataset_parser"],dataset_name,length
+            is_video=False if cfg["subset_name"] not in VideTask else True
+            qry_dataset, corpus = load_dataset(is_video,**cfg)
+            cand_dataset = generate_cand_dataset(qry_dataset, corpus,is_video , max_frames=self.max_frames)
+            yield qry_dataset, cand_dataset, self.task_name,cfg["dataset_name"],name,scope   

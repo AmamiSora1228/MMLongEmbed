@@ -18,9 +18,8 @@ from transformers.utils.generic import check_model_inputs
 from qwen_vl_utils.vision_process import process_vision_info
 
 logger = logging.getLogger(__name__)
-
 # Constants for configuration
-MAX_LENGTH = 8192
+MAX_LENGTH = 8192*4
 IMAGE_BASE_FACTOR = 16
 IMAGE_FACTOR = IMAGE_BASE_FACTOR * 2
 MIN_PIXELS = 4 * IMAGE_FACTOR * IMAGE_FACTOR
@@ -208,24 +207,19 @@ class Qwen3VLEmbedder():
     # 记得在文件开头导入
 
     def format_model_input(self, ele: Dict[str, Any]) -> List[Dict[str, Any]]:
-        # 🌟 必须深拷贝，防止污染原始数据
         content = list(copy.deepcopy(ele['content_list']))
-        
-        # 🌟 核心修复：给运行时的每一张图片重新装上“尺子”！
+
         for item in content:
             if item.get("type") == "image":
                 item["min_pixels"] = self.min_pixels
                 item["max_pixels"] = self.max_pixels
-                
+
+        messages = []
         instruction = ele.get('instruction')
         if instruction:
-            content.append({"type": "text", "text": instruction})
-        return [
-            {
-                "role": "user",
-                "content": content
-            }
-        ]
+            messages.append({"role": "system", "content": instruction})
+        messages.append({"role": "user", "content": content})
+        return messages
 
 
     def _preprocess_inputs(self, conversations: List[List[Dict]]) -> Dict[str, torch.Tensor]:
@@ -296,17 +290,56 @@ class Qwen3VLEmbedder():
             )
 
         inputs = self.processor(
-            text=text, 
-            images=images, 
-            videos=videos, 
-            video_metadata=video_metadata, 
-            truncation=True, 
-            max_length=self.max_length, 
-            padding=True, 
-            do_resize=False, 
+            text=text,
+            images=images,
+            videos=videos,
+            video_metadata=video_metadata,
+            truncation=False,
+            padding=True,
+            do_resize=False,
             return_tensors='pt',
             **video_kwargs
         )
+
+        # Head+tail truncation on CPU before moving to GPU.
+        if 'input_ids' in inputs and inputs['input_ids'].shape[1] > self.max_length:
+            half = self.max_length // 2
+            inputs['input_ids'] = torch.cat([
+                inputs['input_ids'][:, :half],
+                inputs['input_ids'][:, -half:]
+            ], dim=1)
+
+            if 'attention_mask' in inputs:
+                inputs['attention_mask'] = torch.cat([
+                    inputs['attention_mask'][:, :half],
+                    inputs['attention_mask'][:, -half:]
+                ], dim=1)
+
+            if 'position_ids' in inputs:
+                inputs['position_ids'] = torch.arange(
+                    inputs['input_ids'].shape[1],
+                    dtype=inputs['position_ids'].dtype
+                ).unsqueeze(0).expand(inputs['position_ids'].shape[0], -1)
+
+            # If image tokens were cut, pixel_values/image_grid_thw no longer match.
+            # Remove visual data and replace stray image tokens with pad token.
+            if hasattr(self.model, 'config') and hasattr(self.model.config, 'image_token_id'):
+                image_token_id = self.model.config.image_token_id
+                remaining = (inputs['input_ids'] == image_token_id).sum().item()
+                if remaining == 0:
+                    inputs.pop('pixel_values', None)
+                    inputs.pop('image_grid_thw', None)
+                elif 'image_grid_thw' in inputs and remaining != inputs['image_grid_thw'].shape[0]:
+                    # Partial image tokens — grid mismatch, remove all visual data
+                    # and replace remaining image token ids with pad token
+                    pad_id = self.processor.tokenizer.pad_token_id
+                    if pad_id is not None:
+                        mask = inputs['input_ids'] == image_token_id
+                        inputs['input_ids'][mask] = pad_id
+                        inputs['attention_mask'][mask] = 0
+                    inputs.pop('pixel_values', None)
+                    inputs.pop('image_grid_thw', None)
+
         return inputs
 
     # Pool the last hidden state by attention mask for embeddings

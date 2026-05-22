@@ -7,6 +7,7 @@ class DataArguments:
     dataset_config: str = field(default=None, metadata={"help": "Path to the YAML file containing dataset configurations."})
     data_basedir: str = field(default=None, metadata={"help": "Base directory prepended to all dataset paths."})
     output_dir: str = field(default=None, metadata={"help": "Directory where embedding JSONL results will be stored."})
+    max_frames: int = field(default=128, metadata={"help": "Hard limit on maximum frames per video."})
 
 @dataclass
 class ModelArguments:
@@ -18,10 +19,6 @@ class ModelArguments:
     model_backbone: str = field(default="qwen3_vl", metadata={"help": "Architecture type (e.g., qwen2_vl, llava)."})
     tensor_parallel_size: int = field(default=1, metadata={"help": "Number of GPUs per model instance (tensor parallel size). Total workers = num_gpus // tensor_parallel_size."})
     max_length: int = field(default=32768, metadata={"help": "Maximum sequence length (text + vision tokens)."})
-    default_instruction: str = field(default="Represent the user's input.", metadata={"help": "System prompt for embedding task."})
     min_pixels: int = field(default=28*28*4, metadata={"help": "Minimum image resolution (smaller images upscaled)."})
     max_pixels: int = field(default=12800*28*28, metadata={"help": "Maximum image resolution (larger images downscaled)."})
-    fps: float = field(default=1.0, metadata={"help": "Video sampling rate (frames per second)."})
-    num_frames: int = field(default=64, metadata={"help": "Number of frames to sample from each video."})
-    max_frames: int = field(default=64, metadata={"help": "Hard limit on maximum frames per video."})
-    total_pixels: int = field(default=10*28*28*768, metadata={"help": "Total pixel budget for video frames (VRAM protection)."})
+    

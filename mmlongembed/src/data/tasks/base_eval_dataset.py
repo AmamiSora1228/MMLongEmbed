@@ -1,7 +1,7 @@
 from abc import ABCMeta, abstractmethod
 from functools import wraps
 from datasets import Dataset
-
+import random
 class AutoEvalPairDataset(metaclass=ABCMeta):
     # Base class for auto datasets.
     registry = {}
@@ -20,9 +20,9 @@ class AutoEvalPairDataset(metaclass=ABCMeta):
         )
 
     @classmethod
-    def instantiate(cls, dataset_parser, *args, **kwargs):
+    def instantiate(cls, dataset_name, *args, **kwargs):
         try:
-            return cls.registry[dataset_parser](*args, **kwargs)
+            return cls.registry[dataset_name](*args, **kwargs)
         except Exception as e:
             raise e
 
@@ -78,7 +78,7 @@ def add_metainfo_hook(f):
 
 
 
-def generate_cand_dataset(dataset, corpus=None):
+def generate_cand_dataset(dataset, corpus=None, is_video=False, max_frames=128):
     """
     Used for generating candidate datasets.
     Flattens the nested 'candidates' list, merges with corpus, and deduplicates
@@ -89,38 +89,30 @@ def generate_cand_dataset(dataset, corpus=None):
     all_cand_names = set()
     for row in dataset:
         candidates = row.get("candidates", [])
+        if is_video:
+            for i,candidate in enumerate(candidates):
+                if len(candidate) >= max_frames:
+                    rng = random.Random(42)
+                    indices = sorted(rng.sample(range(len(candidate)), max_frames))
+                    candidates[i] = [candidate[i] for i in indices]
+        
         meta = row.get("metadata", {})
         cand_ids = meta.get("candidate_ids", [])
         for i, cand_content in enumerate(candidates):
             cand_name = cand_ids[i]
             if cand_name not in all_cand_names:
-                cand_rows.append({    
+                if isinstance(cand_content, dict):
+                    cand_content = [cand_content]
+                cand_rows.append({
                     "id":cand_name,
-                    "query": cand_content, 
-                    "instruction":"",
+                    "query": cand_content,
+                    "instruction_cand":row["instruction_cand"],
                     "metadata": {
                         "candidate_id": cand_name
                     }
                 })
                 all_cand_names.add(cand_name)
-
-    # Process external corpus if provided
-    if corpus is not None:
-        for row in corpus:
-            candidates = row.get("candidates", [])
-            meta = row.get("metadata", {})
-            cand_ids = meta.get("candidate_ids", [])
-            for i, cand_content in enumerate(candidates):
-                cand_name = cand_ids[i]
-                if cand_name not in all_cand_names:
-                    cand_rows.append({    
-                        "id":cand_name,
-                        "query": cand_content, 
-                        "instruction":"",
-                        "metadata": {
-                            "candidate_id": cand_name
-                        }
-                    })
-                    all_cand_names.add(cand_name)
-    cand_dataset = Dataset.from_list(cand_rows)
-    return cand_dataset
+            else:
+                print(cand_name)
+    
+    return cand_rows

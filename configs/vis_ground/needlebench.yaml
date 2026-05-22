@@ -1,0 +1,5 @@
+needlebench:
+  dataset_name: needlebench
+  anno_dir: instruction/vis_ground
+  image_dir: images
+  scope: local

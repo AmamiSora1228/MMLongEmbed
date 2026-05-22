@@ -1,0 +1,27 @@
+
+easy8k:  
+  dataset_name: hotpotqa
+  anno_dir: instruction/mul_reason
+  image_dir: ./images
+hard8k:  
+  dataset_name: hotpotqa
+  anno_dir: instruction/mul_reason
+  image_dir: ./images
+easy16k:  
+  dataset_name: hotpotqa
+  anno_dir: instruction/mul_reason
+  image_dir: ./images
+hard16k:  
+  dataset_name: hotpotqa
+  anno_dir: instruction/mul_reason
+  image_dir: ./images
+easy32k:  
+  dataset_name: hotpotqa
+  anno_dir: instruction/mul_reason
+  image_dir: ./images
+hard32k:  
+  dataset_name: hotpotqa
+  anno_dir: instruction/mul_reason
+  image_dir: ./images
+
+

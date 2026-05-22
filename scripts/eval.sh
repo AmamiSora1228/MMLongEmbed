@@ -1,61 +1,77 @@
 #!/bin/bash
 
-# ================== 🔧 路径配置 ==================
-# 基础路径（留空则使用默认值）
-DATA_BASEDIR=""        # Default: "MMLongEmbed/data"
-OUTPUT_BASEDIR=""      # Default: "MMLongEmbed/outputs"
+# ================= 🔧 配置区 =================
+DATA_BASEDIR=""        
+OUTPUT_BASEDIR=""    
+USE_CONDA=1            # 环境控制开关：1 激活，0 忽略
 
-# 🔥 配置路径列表（支持多个数据集评估）
+
 CONFIG_PATHS=(
-    "/storage/lcm_lab/sora/lab/embedding/MMLongEmbed/configs/documents/docs_ret.yaml"
-    "/storage/lcm_lab/sora/lab/embedding/MMLongEmbed/configs/documents/docs_text_ret.yaml"
-    "/storage/lcm_lab/sora/lab/embedding/MMLongEmbed/configs/documents/docs_sum.yaml"
+    "./MMLongEmbed/configs/log_summar/mmlongbench.yaml"
+    "./MMLongEmbed/configs/log_summar/gov_report.yaml"
+
+
+    "./MMLongEmbed/configs/mul_reason/mmdocrag.yaml"
+    "./MMLongEmbed/configs/mul_reason/hotpotqa.yaml"
+
+
+    "./MMLongEmbed/configs/vis_ground/mminah.yaml"
+    "./MMLongEmbed/configs/vis_ground/needlebench.yaml"
+
+    "./MMLongEmbed/configs/tem_summar/activitynet.yaml"
+    "./MMLongEmbed/configs/tem_summar/youkudc.yaml"
 )
 
-# ================== ⚙️ 推理参数 ==================
-GPU_IDS="0,2,1,3"
-DISPATCH_BS=500
-INFER_BS=2
-TP_SIZE=2
+GPU_IDS="0,1,2,3,4,5,6,7"
+DISPATCH_BS=500     
+DEFAULT_INFER_BS=1   
+DEFAULT_TP_SIZE=1
 DTYPE="bfloat16"
 MAX_LEN=32768
 
-
 MODELS=(
-    "qwen3-2b:/storage/lcm_lab/sora/lab/embedding/model/Qwen3-VL-Embedding-2B:qwen3_vl"
-    "qwen3-8b:/storage/lcm_lab/sora/lab/embedding/model/Qwen3-VL-Embedding-8B:qwen3_vl"
-)
+    "qwen3-8b:Qwen/Qwen3-VL-Embedding-8B:qwen3_vl:1:2"
+    "qwen3-2b:Qwen/Qwen3-VL-Embedding-2B:qwen3_vl:1:1"
 
+    )
 
 echo "🎯 Starting evaluation pipeline..."
 echo "   Models: ${#MODELS[@]}"
 echo "   Configs: ${#CONFIG_PATHS[@]}"
-echo "   Total runs: $((${#MODELS[@]} * ${#CONFIG_PATHS[@]}))"
 echo "========================================"
 
+# 初始化 Conda 环境加载能力
+if [ "$USE_CONDA" -eq 1 ]; then
+    CONDA_BASE=$(conda info --base)
+    source "$CONDA_BASE/etc/profile.d/conda.sh"
+fi
+
 for model_entry in "${MODELS[@]}"; do
-    IFS=':' read -r MODEL_KEY MODEL_PATH BACKBONE <<< "$model_entry"
+    # 解析 6 个参数
+    IFS=':' read -r MODEL_KEY MODEL_PATH BACKBONE MODEL_INFER_BS MODEL_TP_SIZE  <<< "$model_entry"
+
+
+    INFER_BS=${MODEL_INFER_BS:-$DEFAULT_INFER_BS}
+    TP_SIZE=${MODEL_TP_SIZE:-$DEFAULT_TP_SIZE}
     
-    echo -e "\n\033[1;34m[Model: $MODEL_KEY]\033[0m"
+    echo -e "\033[1;34m[Model: $MODEL_KEY]\033[0m"
     echo "   Path: $MODEL_PATH"
+    echo "   ⚙️  Runtime: BS=$INFER_BS | TP=$TP_SIZE"
     
     if [ ! -d "$MODEL_PATH" ]; then
         echo "   ⚠️  Skip: Model path not found"
         continue
     fi
 
-
     for CONFIG_PATH in "${CONFIG_PATHS[@]}"; do
         CONFIG_NAME=$(basename "$CONFIG_PATH" .yaml)
         echo -e "\n   📋 Config: $CONFIG_NAME"
-        echo "   Path: $CONFIG_PATH"
         
         if [ ! -f "$CONFIG_PATH" ]; then
             echo "   ⚠️  Skip: Config file not found"
             continue
         fi
 
-        # 🔥 动态输出目录：按 model + config 隔离结果
         if [[ -n "$OUTPUT_BASEDIR" ]]; then
             RUN_OUTPUT_DIR="$OUTPUT_BASEDIR/$MODEL_KEY/$CONFIG_NAME"
             mkdir -p "$RUN_OUTPUT_DIR"
@@ -63,9 +79,8 @@ for model_entry in "${MODELS[@]}"; do
             RUN_OUTPUT_DIR=""
         fi
 
-
         cmd=(
-            mmlongembed.eval
+            python -m mmlongembed.eval
             --model_name_or_path "$MODEL_PATH"
             --model_backbone "$BACKBONE"
             --gpu_ids "$GPU_IDS"
@@ -77,7 +92,6 @@ for model_entry in "${MODELS[@]}"; do
             --dataset_config "$CONFIG_PATH"
         )
 
-
         [[ -n "$DATA_BASEDIR" ]] && cmd+=(--data_basedir "$DATA_BASEDIR")
         [[ -n "$RUN_OUTPUT_DIR" ]] && cmd+=(--output_dir "$RUN_OUTPUT_DIR")
 
@@ -88,7 +102,6 @@ for model_entry in "${MODELS[@]}"; do
             echo "   ✅ $MODEL_KEY + $CONFIG_NAME: Success"
         else
             echo "   ❌ $MODEL_KEY + $CONFIG_NAME: Failed"
-
         fi
     done
 done

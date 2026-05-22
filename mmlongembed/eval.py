@@ -16,10 +16,10 @@ from mmlongembed.src.utils.evaluator import Evaluator
 from mmlongembed.src.model.manager import MultiGPUManager
 from mmlongembed.src.arguments import DataArguments, ModelArguments
 
-# 最短但语义清晰
-BATCH_BY_LENGTH = {
-    "32k": 2, "16k": 4, "8k": 4, "4k": 8, "2k": 16, "1k": 32
-}
+# # 最短但语义清晰
+# BATCH_BY_LENGTH = {
+#     "32k": 2, "16k": 4, "8k": 4, "4k": 8, "2k": 16, "1k": 32
+# }
 def main():
     """Main entry point"""
     total_start_time = time.time()
@@ -30,14 +30,17 @@ def main():
     # Initialize manager and data loader
     manager = MultiGPUManager(**asdict(model_args))
     data_mgr = DataManager(**asdict(data_args))
-    manager.deploy_all()
-
+    
     try:
-        for eval_qry_dataset, eval_cand_dataset, dataset_parser,dataset_name,length in data_mgr.prepare_data():
+        manager.deploy_all()
+        for eval_qry_dataset, eval_cand_dataset,task_name,dataset_parser,dataset_name,scope in data_mgr.prepare_data():
             dataset_start_time = time.time()
-            model_args.infer_batch_size = BATCH_BY_LENGTH[length]
-            output_path = os.path.join(data_args.output_dir, os.path.basename(model_args.model_name_or_path), dataset_parser, dataset_name, length)
-            print(f"\n📊 [Task] Processing dataset: {dataset_parser}_{dataset_name}_{length}")
+            print(model_args.model_name_or_path)
+            output_path = os.path.join(data_args.output_dir, os.path.basename(model_args.model_name_or_path), task_name,dataset_parser, dataset_name)
+            if dataset_parser==dataset_name:
+                print(f"\n📊 [Task] Processing dataset: {dataset_parser}")
+            else:
+                print(f"\n📊 [Task] Processing dataset: {dataset_parser}_{dataset_name}")
             print(f"  Query size: {len(eval_qry_dataset)}, Candidate size: {len(eval_cand_dataset)}")
             print(f"  Dispatch Size per GPU: {model_args.dispatch_batch_size}")
             print(f"  Model Inference Batch: {model_args.infer_batch_size}")
@@ -47,9 +50,9 @@ def main():
             # Evaluate metrics
             evaluator = Evaluator(device=int(model_args.gpu_ids.split(",")[0]))
             evaluator.load_embeddings(os.path.join(output_path, "qry.jsonl"), os.path.join(output_path, "cand.jsonl"))
-            results = evaluator.calculate_metrics()
+            results = evaluator.calculate_metrics(scope=scope)
             evaluator.save_and_report(results=results, save_path=os.path.join(output_path, "metrics.json"))
-
+            evaluator.save_prediction_details(os.path.join(output_path, "details.jsonl"))
             # Calculate dataset execution time
             dataset_time = timedelta(seconds=int(time.time() - dataset_start_time))
             print(f"⏱️  [Time] Dataset '{dataset_name}' finished in: {dataset_time}")
