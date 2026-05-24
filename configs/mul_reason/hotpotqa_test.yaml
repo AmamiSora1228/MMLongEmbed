@@ -1,0 +1,4 @@
+test:
+  anno_dir: instruction/mul_reason
+  dataset_name: hotpotqa
+  image_dir: ./images

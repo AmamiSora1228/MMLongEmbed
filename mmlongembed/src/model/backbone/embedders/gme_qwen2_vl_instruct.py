@@ -63,8 +63,8 @@ class GmeEmbedder():
 
     def extract_video_frames(self, video_path, num_frames=8):
         """
-        均匀抽帧
-        返回 PIL.Image list
+        Uniform frame sampling.
+        Returns a list of PIL.Image.
         """
         cap = cv2.VideoCapture(video_path)
 

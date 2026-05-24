@@ -1,13 +1,13 @@
 import torch
 import logging
 from typing import List, Dict, Any
-# 确保你的相对路径/绝对路径正确
+# Ensure import paths are correct
 from mmlongembed.src.model.backbone.embedders.jina_embeddings_v4 import JinaV4Embedder
 from .base import BaseModelWorker
 
 logger = logging.getLogger(__name__)
 
-class JinaEWorker(BaseModelWorker): # 假设 BaseModelWorker 在你的环境中存在
+class JinaEWorker(BaseModelWorker):
     def deploy(self, **kwargs):
         self.model = JinaV4Embedder(
             model_name_or_path=self.model_name_or_path,
@@ -43,7 +43,7 @@ class JinaEWorker(BaseModelWorker): # 假设 BaseModelWorker 在你的环境中�
                 **kwargs
             )
             
-        # 兼容 Tensor 和 List[Tensor] 的转换
+        # Handle both Tensor and List[Tensor] conversions
         if isinstance(embeddings, torch.Tensor):
             embeddings = embeddings.cpu().tolist()
         elif isinstance(embeddings, list):

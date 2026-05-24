@@ -18,7 +18,7 @@ class MMEmbedder():
 
     def __init__(
         self,
-        model_name_or_path: str = "/storage/lcm_lab/sora/lab/embedding/model/MM-Embed",
+        model_name_or_path: str = None,
         gpu_id: str = "0",
         default_instruction: str = "",
         video_num_frames: int = 8,
@@ -93,9 +93,9 @@ class MMEmbedder():
 
     def load_image(self, image_input):
         """
-        支持:
+        Supported input types:
         - PIL.Image
-        - image path
+        - image path (str)
         - numpy array
         """
 
@@ -128,8 +128,8 @@ class MMEmbedder():
         num_frames=8
     ):
         """
-        均匀抽帧
-        返回 PIL.Image list
+        Uniform frame sampling.
+        Returns a list of PIL.Image.
         """
 
         cap = cv2.VideoCapture(video_path)
@@ -192,8 +192,8 @@ class MMEmbedder():
         text
     ):
         """
-        MM-Embed 官方推荐:
-        query 需要 instruction
+        MM-Embed official recommendation:
+        query requires an instruction prefix.
         """
 
         if instruction:

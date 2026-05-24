@@ -12,6 +12,7 @@ class DataArguments:
 @dataclass
 class ModelArguments:
     model_name_or_path: str = field(metadata={"help": "The exact model path or HF hub ID used by vLLM."})
+    checkpoint_path: str = field(default=None, metadata={"help": "Checkpoint path for LoRA weights (e.g., VLM2Vec-V2.0)."})
     gpu_ids: str = field(default="0,1,2,3,4,5,6,7", metadata={"help": "Comma-separated list of CUDA device IDs."})
     dispatch_batch_size: int = field(default=128, metadata={"help": "Total number of samples dispatched to each GPU worker in one go. Higher reduces communication overhead."})
     infer_batch_size: int = field(default=1, metadata={"help": "Actual batch size used for model.forward(). Must be small for long context (e.g., 32k) to avoid OOM."})

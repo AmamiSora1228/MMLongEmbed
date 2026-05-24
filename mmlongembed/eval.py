@@ -16,7 +16,6 @@ from mmlongembed.src.utils.evaluator import Evaluator
 from mmlongembed.src.model.manager import MultiGPUManager
 from mmlongembed.src.arguments import DataArguments, ModelArguments
 
-# # 最短但语义清晰
 # BATCH_BY_LENGTH = {
 #     "32k": 2, "16k": 4, "8k": 4, "4k": 8, "2k": 16, "1k": 32
 # }

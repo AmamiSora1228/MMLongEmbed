@@ -1,7 +1,7 @@
 import torch
 import logging
 from typing import List, Dict, Any
-# 确保相对路径/绝对路径正确
+# Ensure import paths are correct
 from mmlongembed.src.model.backbone.embedders.gme_qwen2_vl_instruct import GmeEmbedder
 from .base import BaseModelWorker
 
@@ -32,7 +32,7 @@ class GmeEWorker(BaseModelWorker):
                 **kwargs
             )
             
-        # 返回 List[List[float]] 格式供外部调用
+        # Return List[List[float]] for external callers
         if isinstance(embeddings, torch.Tensor):
             embeddings = embeddings.cpu().tolist()
             

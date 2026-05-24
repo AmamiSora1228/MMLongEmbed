@@ -1,25 +1,25 @@
 #!/bin/bash
 
-# ================= 🔧 配置区 =================
+# ================= Configuration =================
 DATA_BASEDIR=""        
 OUTPUT_BASEDIR=""    
-USE_CONDA=1            # 环境控制开关：1 激活，0 忽略
+USE_CONDA=1            # Conda environment switch: 1 = activate, 0 = skip
 
 
 CONFIG_PATHS=(
-    "./MMLongEmbed/configs/log_summar/mmlongbench.yaml"
-    "./MMLongEmbed/configs/log_summar/gov_report.yaml"
+    "configs/log_summar/mmlongbench.yaml"
+    "configs/log_summar/gov_report.yaml"
 
 
-    "./MMLongEmbed/configs/mul_reason/mmdocrag.yaml"
-    "./MMLongEmbed/configs/mul_reason/hotpotqa.yaml"
+    "configs/mul_reason/mmdocrag.yaml"
+    "configs/mul_reason/hotpotqa.yaml"
 
 
-    "./MMLongEmbed/configs/vis_ground/mminah.yaml"
-    "./MMLongEmbed/configs/vis_ground/needlebench.yaml"
+    "configs/vis_ground/mminah.yaml"
+    "configs/vis_ground/needlebench.yaml"
 
-    "./MMLongEmbed/configs/tem_summar/activitynet.yaml"
-    "./MMLongEmbed/configs/tem_summar/youkudc.yaml"
+    "configs/tem_summar/activitynet.yaml"
+    "configs/tem_summar/youkudc.yaml"
 )
 
 GPU_IDS="0,1,2,3,4,5,6,7"
@@ -40,14 +40,14 @@ echo "   Models: ${#MODELS[@]}"
 echo "   Configs: ${#CONFIG_PATHS[@]}"
 echo "========================================"
 
-# 初始化 Conda 环境加载能力
+# Initialize Conda environment
 if [ "$USE_CONDA" -eq 1 ]; then
     CONDA_BASE=$(conda info --base)
     source "$CONDA_BASE/etc/profile.d/conda.sh"
 fi
 
 for model_entry in "${MODELS[@]}"; do
-    # 解析 6 个参数
+    # Parse model entry fields
     IFS=':' read -r MODEL_KEY MODEL_PATH BACKBONE MODEL_INFER_BS MODEL_TP_SIZE  <<< "$model_entry"
 
 

@@ -355,7 +355,7 @@ class Qwen2VisionTransformerPretrainedModel(Qwen2VLPreTrainedModel):
 
     def rot_pos_emb(self, grid_thw):
         pos_ids = []
-        # # [新增的维度保护代码]
+        # # [Added dimension protection code]
         # if grid_thw.ndim == 1:
         #     grid_thw = grid_thw.unsqueeze(0)
         print(grid_thw)

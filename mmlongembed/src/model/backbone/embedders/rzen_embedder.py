@@ -200,7 +200,7 @@ class RzenEmbedder(nn.Module):
 
             device_map = {
                 "model.embed_tokens": 0,
-                "model.rotary_emb": 0,   # RoPE 跟 embed_tokens 绑定
+                "model.rotary_emb": 0,   # RoPE tied to embed_tokens
                 "visual": n_gpus - 1,
             }
 
@@ -237,7 +237,7 @@ class RzenEmbedder(nn.Module):
                 config=config,
                 torch_dtype=torch.bfloat16,
                 low_cpu_mem_usage=True,
-                device_map=device_map,      # ← 只传这个
+                device_map=device_map,
                 trust_remote_code=True
             )
         else:
@@ -339,7 +339,7 @@ class RzenEmbedder(nn.Module):
                 and any([pv is not None for pv in pixel_values])
             )
 
-            # 🔥 找到 forward() 方法中的 has_image 分支，替换为简化版：
+            # Replace the has_image branch in forward() with simplified version:
 
             if has_image:
                 visual_device = next(self.base.visual.parameters()).device
@@ -357,7 +357,7 @@ class RzenEmbedder(nn.Module):
                 )
                 image_grid_thw = image_grid_thw.to(visual_device)
 
-                # 视觉编码（保持 chunked 逻辑）
+                # Visual encoding (preserve chunked logic)
                 num_images = image_grid_thw.shape[0]
                 if num_images > 1:
                     patch_counts = (
@@ -382,11 +382,11 @@ class RzenEmbedder(nn.Module):
 
                 image_embeds = image_embeds.to(inputs_embeds.device)
                 
-                # 🔥🔥🔥 安全对齐赋值（关键修复） 🔥🔥🔥
+                # Safe alignment assignment (critical fix)
                 image_mask = (input_ids == self.base.config.image_token_id)
                 n_needed = image_mask.sum().item()
                 n_available = image_embeds.shape[0]
-                
+
                 if n_needed != n_available:
                     if n_needed < n_available:
                         image_embeds = image_embeds[:n_needed]
@@ -398,10 +398,10 @@ class RzenEmbedder(nn.Module):
                             device=image_embeds.device
                         )
                         image_embeds = torch.cat([image_embeds, padding], dim=0)
-                
+
                 inputs_embeds[image_mask] = image_embeds
-                
-                # 清理显存
+
+                # Free GPU memory
                 del pixel_values, image_grid_thw, image_embeds
                 if torch.cuda.is_available():
                     torch.cuda.empty_cache()
@@ -433,30 +433,28 @@ class RzenEmbedder(nn.Module):
         if left_padding or pooling_mask is None:
             embeddings = outputs.last_hidden_state[:, -1]
         else:
-            # =================== 替换开始 ===================
-            # 1. 获取目标设备和 batch size
+            # 1. Get target device and batch size
             target_device = outputs.last_hidden_state.device
             batch_size = outputs.last_hidden_state.shape[0]
 
-            # 2. 强制将 pooling_mask 转移到目标设备
+            # 2. Force pooling_mask to target device
             pooling_mask = pooling_mask.to(target_device)
 
-            # 3. 计算 sequence_lengths，并强制指定为 long 类型和目标设备
+            # 3. Compute sequence_lengths, cast to long type on target device
             sequence_lengths = (pooling_mask.sum(dim=1) - 1).to(
-                dtype=torch.long, 
+                dtype=torch.long,
                 device=target_device
             )
 
-            # 4. 生成 batch_indices，并强制指定为 long 类型和目标设备
+            # 4. Generate batch_indices, cast to long type on target device
             batch_indices = torch.arange(
-                batch_size, 
-                dtype=torch.long, 
+                batch_size,
+                dtype=torch.long,
                 device=target_device
             )
 
-            # 5. 安全索引
+            # 5. Safe indexing
             embeddings = outputs.last_hidden_state[batch_indices, sequence_lengths]
-            # =================== 替换结束 ===================
 
         if self.normalize:
             embeddings = F.normalize(

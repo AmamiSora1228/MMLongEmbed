@@ -30,7 +30,7 @@
 #             "model_name": getattr(
 #                 self,
 #                 "model_name_or_path",
-#                 "/storage/lcm_lab/sora/lab/embedding/model/Qwen2-VL-7B-Instruct"
+#                 "Qwen2-VL-7B-Instruct"
 #             ),
 
 #             # -------------------------------------------------
@@ -40,7 +40,7 @@
 #             "checkpoint_path": getattr(
 #                 self,
 #                 "checkpoint_path",
-#                 "/storage/lcm_lab/sora/lab/embedding/model/VLM2Vec-V2.0"
+#                 "VLM2Vec-V2.0"
 #             ),
 
 #             # -------------------------------------------------
@@ -201,13 +201,13 @@ from PIL import Image
 import torch
 import torch.nn.functional as F
 
-# 导入 VLM2Vec 相关的依赖 (请确保 sys.path 已经正确 append)
+# Import VLM2Vec dependencies (ensure sys.path is correctly set)
 from .embedders.src.arguments import ModelArguments, DataArguments
 from .embedders.src.model.model import MMEBModel
 from .embedders.src.model.processor import load_processor, QWEN2_VL, VLM_IMAGE_TOKENS, Qwen2_VL_process_fn
 from .embedders.src.utils.basic_utils import batch_to_device
 
-# 假设 BaseModelWorker 已经存在
+# BaseModelWorker should already exist
 from .base import BaseModelWorker
 
 logger = logging.getLogger(__name__)
@@ -215,20 +215,30 @@ logger = logging.getLogger(__name__)
 class VLM2VecWorker(BaseModelWorker):
     def deploy(self, **kwargs):
         """
-        本地部署 VLM2Vec 模型。
+        Deploy the VLM2Vec model locally.
+
+        VLM2Vec requires two paths:
+          - model_name_or_path: base Qwen2-VL model (e.g., Qwen2-VL-7B-Instruct)
+          - checkpoint_path: VLM2Vec LoRA checkpoint (e.g., VLM2Vec-V2.0)
         """
-        # 优先从 kwargs 获取模型路径，若无则使用默认路径或实例属性
         self.model_name = kwargs.get(
-            "model_name_or_path", 
-            getattr(self, "model_name_or_path", "/storage/lcm_lab/sora/lab/embedding/model/VLM2Vec")
+            "model_name_or_path",
+            getattr(self, "model_name_or_path", None)
+        )
+        self.checkpoint_path = kwargs.get(
+            "checkpoint_path",
+            getattr(self, "checkpoint_path", None)
         )
         self.device = kwargs.get("device", "cuda")
 
-        logger.info(f"Loading VLM2Vec model from {self.model_name} to {self.device}...")
+        logger.info(f"Loading VLM2Vec base model from {self.model_name} to {self.device}...")
+        if self.checkpoint_path:
+            logger.info(f"  VLM2Vec checkpoint: {self.checkpoint_path}")
 
-        # 配置模型参数
+        # Configure model arguments
         model_args = ModelArguments(
             model_name=self.model_name,
+            checkpoint_path=self.checkpoint_path,
             pooling='last',
             normalize=True,
             model_backbone='qwen2_vl',
@@ -236,7 +246,7 @@ class VLM2VecWorker(BaseModelWorker):
         )
         data_args = DataArguments()
 
-        # 加载 Processor 和 模型
+        # Load Processor and Model
         self.processor = load_processor(model_args, data_args)
         self.model = MMEBModel.load(model_args)
         self.model = self.model.to(self.device, dtype=torch.bfloat16)
@@ -247,25 +257,27 @@ class VLM2VecWorker(BaseModelWorker):
 
     def _parse_image(self, image_data: Any) -> Image.Image:
         """
-        内部辅助方法：将本地路径、Base64 字符串或 URL 解析为 PIL Image。
+        """
+        Internal helper: parse local path, Base64 string, or URL into a PIL Image.
+        """
         """
         if isinstance(image_data, Image.Image):
             return image_data
 
         if isinstance(image_data, str):
-            # 处理 Base64 格式
+            # Handle Base64 format
             if image_data.startswith("data:image"):
                 base64_str = image_data.split(",")[1]
                 image_bytes = base64.b64decode(base64_str)
                 return Image.open(BytesIO(image_bytes)).convert("RGB")
             
-            # 处理网络 URL
+            # Handle HTTP/HTTPS URLs
             if image_data.startswith(("http://", "https://")):
                 response = requests.get(image_data, timeout=10)
                 response.raise_for_status()
                 return Image.open(BytesIO(response.content)).convert("RGB")
             
-            # 处理本地路径
+            # Handle local file path
             if os.path.exists(image_data):
                 return Image.open(image_data).convert("RGB")
             else:
@@ -275,8 +287,8 @@ class VLM2VecWorker(BaseModelWorker):
 
     def format_input(self, ele: Dict[str, Any]) -> Dict[str, Any]:
         """
-        内部辅助方法：解析 content_list 和 instruction。
-        返回符合 VLM2Vec (Qwen2-VL) batch 处理规范的单条数据结构。
+        Internal helper: parse content_list and instruction.
+        Returns a single data structure conforming to VLM2Vec (Qwen2-VL) batch processing.
         """
         content = list(copy.deepcopy(ele.get('content_list', [])))
         instruction = ele.get('instruction')
@@ -284,7 +296,7 @@ class VLM2VecWorker(BaseModelWorker):
         text_parts = []
         images = []
 
-        # 1. 提取文本和图片
+        # 1. Extract text and images
         for item in content:
             item_type = item.get("type")
             if item_type == "text":
@@ -296,19 +308,19 @@ class VLM2VecWorker(BaseModelWorker):
                 if img_data:
                     images.append(self._parse_image(img_data))
 
-        # 将 instruction 视作前置提示拼接
+        # Prepend instruction as a prompt prefix
         if instruction is not None and str(instruction).strip() != "":
             text_parts.insert(0, str(instruction).strip())
 
         final_text = " ".join(text_parts)
 
-        # 2. 注入多模态图像 Token (根据 QWEN2_VL 的要求)
+        # 2. Inject multimodal image tokens (per QWEN2_VL requirements)
         if images:
-            # 假设每个图像对应一组 vision tokens
+            # Assume each image corresponds to a set of vision tokens
             img_tokens = VLM_IMAGE_TOKENS[QWEN2_VL] * len(images)
             final_text = f"{img_tokens} {final_text}".strip()
             
-            # 如果单条只有 1 张图，解包为单个 Image；如果有多图，保持 list
+            # If single image, unpack; if multi-image, keep as list
             final_image = images[0] if len(images) == 1 else images
         else:
             final_image = None
@@ -320,7 +332,7 @@ class VLM2VecWorker(BaseModelWorker):
 
     def get_embeddings(self, inputs: List[Dict[str, Any]], normalize: bool = True, **kwargs) -> List[List[float]]:
         """
-        核心方法：接收一组输入（字典列表），拼接后送入 VLM2Vec 提取稠密向量。
+        Core method: takes a list of input dicts, assembles and feeds them into VLM2Vec to extract dense vectors.
         """
         if getattr(self, "model", None) is None:
             raise RuntimeError("Model not deployed. Call .deploy() first.")
@@ -328,7 +340,7 @@ class VLM2VecWorker(BaseModelWorker):
         batch_texts = []
         batch_images = []
 
-        # 1. 组装 Batch 数据
+        # 1. Assemble batch data
         for ele in inputs:
             formatted = self.format_input(ele)
             batch_texts.append(formatted["text"])
@@ -339,20 +351,20 @@ class VLM2VecWorker(BaseModelWorker):
             "images": batch_images
         }
 
-        # 2. 调用 Qwen2_VL 特定的 Processor 处理 Batch
+        # 2. Process batch with Qwen2_VL-specific Processor
         model_inputs = Qwen2_VL_process_fn(processor_inputs, self.processor)
         model_inputs = batch_to_device(model_inputs, self.device)
 
-        # 3. 前向计算
+        # 3. Forward pass
         with torch.autocast(device_type=self.device.split(":")[0], dtype=torch.bfloat16):
             with torch.no_grad():
-                # 对于统一 Embedding 请求，通常调用 qry_reps 提取表征
-                # （这里延续你示例代码的 qry 参数逻辑）
+                # For unified embedding requests, typically call qry_reps to extract representations
+                # (following the example qry parameter pattern)
                 outputs = self.model(qry=model_inputs)["qry_reps"]
 
-        # 4. 归一化 (L2 Normalize)
+        # 4. Normalize (L2 Normalize)
         if normalize:
             outputs = F.normalize(outputs, p=2, dim=-1)
 
-        # 5. 转换为原生 Python List 返回
+        # 5. Convert to native Python list and return
         return outputs.float().cpu().tolist()

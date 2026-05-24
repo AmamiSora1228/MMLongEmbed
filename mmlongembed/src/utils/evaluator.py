@@ -4,29 +4,28 @@ import numpy as np
 import torch
 from typing import List, Optional
 from mmlongembed.src.utils.metrics import RankingMetrics
-# from soratools.utils import * # 按需保留
 
 class Evaluator:
     """
-    检索评估器（增强版）：支持自动保存预测对错明细
+    Retrieval Evaluator (Enhanced): supports auto-saving prediction correctness details.
     Example:
         evaluator = Evaluator(metrics_list=['ndcg', 'map', 'mrr'], device=0)
         evaluator.load_embeddings("qry.jsonl", "cand.jsonl")
         results = evaluator.calculate_metrics(top_k=100)
         evaluator.save_prediction_details("pred_details.jsonl")
     """
-    
+
     def __init__(self, metrics_list: Optional[List[str]] = None, device: int | str = "cpu"):
         self.metrics_list = metrics_list or ["hit", "ndcg", "precision", "recall", "mrr"]
         self.device = device
-        self.prediction_details = []  # 🔥 新增：存储每条 query 的预测明细
+        self.prediction_details = []  # Store per-query prediction details
 
     def _load_single_file(self, file_path: str):
         """Load embeddings from JSONL file, deduplicated by ID"""
         data_dict = {}
         if not os.path.exists(file_path):
             print(f"⚠️ File not found: {file_path}")
-            return None, None, None, None
+            return None, None, None
         
         with open(file_path, 'r', encoding='utf-8') as f:
             for line in f:
@@ -42,7 +41,7 @@ class Evaluator:
         if not data_dict:
             return None, None, None
             
-        # 🔥 修复：显式保存 ID 列表，避免顺序丢失
+        # Fix: explicitly save ID list to avoid lost ordering
         ids = list(data_dict.keys())
         embeds = np.array([v["embedding"] for v in data_dict.values()])
         metas = [v["metadata"] for v in data_dict.values()]
@@ -79,7 +78,7 @@ class Evaluator:
         q_tensor = torch.tensor(self.qry_embeds, dtype=torch.bfloat16).to(device)
         c_tensor = torch.tensor(self.cand_embeds, dtype=torch.bfloat16).to(device)
         pred_dicts = []
-        self.prediction_details = []  # 🔥 清空历史明细
+        self.prediction_details = []  # Clear history
         skipped = 0
         
         for i in range(len(self.qry_metas)):
@@ -119,7 +118,7 @@ class Evaluator:
                 prediction = [cand_labels[idx] for idx in top_indices.cpu().numpy()]
                 
                     
-            # 🔥 收集预测明细
+            # Collect prediction details
             self.prediction_details.append({
                 "query_id": self.qry_ids[i],
                 "ground_truth": rel_labels,
@@ -148,9 +147,9 @@ class Evaluator:
         return {k: round(v * 100, 3) for k, v in results.items()}
     
     def save_prediction_details(self, output_path: str):
-        """🔥 新增：保存预测对错明细到 JSONL"""
+        """Save prediction correctness details to JSONL"""
         if not self.prediction_details:
-            print("⚠️ 无预测明细可保存。请先运行 calculate_metrics()")
+            print("⚠️ No prediction details to save. Run calculate_metrics() first.")
             return
             
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
@@ -161,8 +160,8 @@ class Evaluator:
             for item in self.prediction_details:
                 f.write(json.dumps(item, ensure_ascii=False) + '\n')
                 
-        print(f"💾 预测明细已保存: {output_path}")
-        print(f"   ✅ 正确: {correct_cnt} | ❌ 错误: {wrong_cnt} | 总数: {len(self.prediction_details)}")
+        print(f"💾 Prediction details saved: {output_path}")
+        print(f"   ✅ Correct: {correct_cnt} | ❌ Wrong: {wrong_cnt} | Total: {len(self.prediction_details)}")
     
     def save_and_report(self, results, save_path=None, keep_decimal_places=3):
         if not results:

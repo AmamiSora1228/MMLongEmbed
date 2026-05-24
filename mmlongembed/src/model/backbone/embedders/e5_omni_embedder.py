@@ -17,7 +17,7 @@ class E5OmniEmbedder:
     def __init__(
         self,
         model_name_or_path: str,
-        processor_name_or_path: str = "/storage/lcm_lab/sora/lab/embedding/model/Qwen2.5-Omni-7B",
+        processor_name_or_path: str = None,
         gpu_id: str = "0",
         default_instruction: str = "",
         max_text_length: int = 32768,
@@ -49,9 +49,9 @@ class E5OmniEmbedder:
         self.processor.tokenizer.padding_side = "left"
 
         # =====================================================
-        # MODEL (移除 device_map="auto"，严格对齐官方)
+        # MODEL (with explicit device_map, aligned with official code)
         # =====================================================
-        # 强制清理掉可能通过 kwargs 传进来的 device_map
+        # Strip any device_map that may have been passed via kwargs
         kwargs.pop("device_map", None) 
         
         self.model = (
@@ -155,7 +155,7 @@ class E5OmniEmbedder:
         return reps.squeeze(0)
 
     # =========================================================
-    # process (修正版：融合模态 + 恢复 Instruction)
+    # process (fixed: fuse modalities + restore Instruction)
     # =========================================================
 
     def process(
@@ -169,8 +169,8 @@ class E5OmniEmbedder:
         with torch.no_grad():
             for ele in inputs:
                 content_list = ele.get("content_list", [])
-                
-                # 1. 恢复 Instruction 的提取
+
+                # 1. Extract instruction
                 instruction = ele.get("instruction", self.default_instruction)
 
                 texts = []
@@ -178,7 +178,7 @@ class E5OmniEmbedder:
                 videos = []
                 audios = []
 
-                # 2. 收集并合并当前 ele 下的所有模态数据
+                # 2. Collect and merge all modalities under current element
                 for item in content_list:
                     item_type = item.get("type")
                     if item_type == "text":
@@ -196,14 +196,14 @@ class E5OmniEmbedder:
                         if isinstance(val, list): audios.extend(val)
                         elif val: audios.append(val)
 
-                # 3. 拼接文本与 Instruction
+                # 3. Concatenate text with instruction
                 joined_text = "\n".join([t for t in texts if t]).strip()
                 if instruction:
                     final_text = f"{instruction}\n{joined_text}" if joined_text else instruction
                 else:
                     final_text = joined_text
 
-                # 4. 统一调用一次 encode_single，保证一个 ele 只输出一个联合向量
+                # 4. Single call to encode_single, one element -> one joint vector
                 emb = self.encode_single(
                     text=final_text if final_text else None,
                     image_paths=images if images else None,
@@ -213,7 +213,7 @@ class E5OmniEmbedder:
                 )
                 results.append(emb)
 
-        # 5. 堆叠并返回
+        # 5. Stack and return
         if len(results) > 0:
             embeddings = torch.stack(results, dim=0)
         else:
@@ -223,8 +223,8 @@ class E5OmniEmbedder:
 
 if __name__ == "__main__":
     embedder = E5OmniEmbedder(
-        model_name_or_path='/storage/lcm_lab/sora/lab/embedding/model/e5-omni-7B', 
-        processor_name_or_path="/storage/lcm_lab/sora/lab/embedding/model/Qwen2.5-Omni-7B"
+        model_name_or_path='path/to/e5-omni-7B',
+        processor_name_or_path="path/to/Qwen2.5-Omni-7B"
     )
 
     example_query = 'Query: What country does this place belong to?'
@@ -238,7 +238,7 @@ if __name__ == "__main__":
     image_2 = [{'role': 'user', 'content': [{'type': 'image', 'image': img2_url}]}]
 
     # ==================================
-    # 1. 尝试正常逻辑（修复 bug 版本）
+    # 1. Normal logic (bug-fixed version)
     # ==================================
     query_emb = embedder.encode_single(text=example_query, strict_official_bug=False)
     text_1_emb = embedder.encode_single(text=image_1, strict_official_bug=False)
@@ -246,11 +246,11 @@ if __name__ == "__main__":
 
     sim = torch.cosine_similarity(query_emb, text_1_emb, dim=0)
     sim_2 = torch.cosine_similarity(query_emb, text_2_emb, dim=0)
-    print(f"正常逻辑相似度: {sim.item()}")
-    print(f"正常逻辑相似度（文本2）: {sim_2.item()}")
+    print(f"Normal logic similarity: {sim.item()}")
+    print(f"Normal logic similarity (text 2): {sim_2.item()}")
 
     # ==================================
-    # 2. 尝试官方疑似 Bug 逻辑（复刻官方的可能失误）
+    # 2. Official suspected-bug logic (reproduce official potential mistake)
     # ==================================
     query_emb_bug = embedder.encode_single(text=example_query, strict_official_bug=True)
     text_1_emb_bug = embedder.encode_single(text=example_text_1, strict_official_bug=True)
@@ -258,8 +258,8 @@ if __name__ == "__main__":
 
     sim_bug = torch.cosine_similarity(query_emb_bug, text_1_emb_bug, dim=0)
     sim_2_bug = torch.cosine_similarity(query_emb_bug, text_2_emb_bug, dim=0)
-    print(f"官方 Bug 逻辑相似度: {sim_bug.item()}")
-    print(f"官方 Bug 逻辑相似度（文本2）: {sim_2_bug.item()}")
+    print(f"Official bug-logic similarity: {sim_bug.item()}")
+    print(f"Official bug-logic similarity (text 2): {sim_2_bug.item()}")
 
 
-    # 官方预期值是: Text similarities: 0.3359375 0.2490234375
+    # Official expected values: Text similarities: 0.3359375 0.2490234375

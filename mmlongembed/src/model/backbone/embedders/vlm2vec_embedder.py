@@ -25,8 +25,8 @@ class VLM2VecEmbedder:
 
     def __init__(
         self,
-        model_name: str = "/storage/lcm_lab/sora/lab/embedding/model/Qwen2-VL-7B-Instruct",
-        checkpoint_path: str = "/storage/lcm_lab/sora/lab/embedding/model/VLM2Vec-Qwen2VL-7B",
+        model_name: str = None,
+        checkpoint_path: str = None,
         gpu_id: str = "0",
         default_instruction: str = "",
         video_num_frames: int = 8,

@@ -17,7 +17,7 @@ def timer(func: Callable) -> Callable:
         duration = end_time - start_time
         hms_format = str(timedelta(seconds=int(duration)))
         print(f"⏱️  [Timer] '{func.__name__}' completed in {hms_format} ({duration:.2f}s)")
-        return result  # ✅ FIX: 原来缺少 return
+        return result  # FIX: was missing return statement
     return wrapper
 
 def trap(func) :

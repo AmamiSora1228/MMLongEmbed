@@ -218,6 +218,7 @@ class MultiGPUManager:
         num_frames: int = 64,
         max_frames: int = 64,
         total_pixels: int = 10*28*28*768,
+        checkpoint_path: Optional[str] = None,
         **kwargs,
     ):
         self.model_name_or_path = model_name_or_path
@@ -253,7 +254,7 @@ class MultiGPUManager:
             "num_frames": num_frames,
             "max_frames": max_frames,
             "total_pixels": total_pixels,
-            "deploy_config": {},
+            "deploy_config": {"checkpoint_path": checkpoint_path} if checkpoint_path else {},
             "tensor_parallel_size": tensor_parallel_size,
         }
 
@@ -267,7 +268,8 @@ class MultiGPUManager:
 
     def deploy_all(self, deploy_config: Optional[Dict[str, Any]] = None):
         """Start all Worker processes and wait for initialization"""
-        self.model_config["deploy_config"] = deploy_config or {}
+        if deploy_config:
+            self.model_config["deploy_config"].update(deploy_config)
 
         original_cuda = os.environ.get("CUDA_VISIBLE_DEVICES")
 

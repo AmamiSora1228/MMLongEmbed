@@ -1,0 +1,4 @@
+test:
+  anno_dir: instruction/log_summar
+  dataset_name: gov_report
+  image_dir: ./images

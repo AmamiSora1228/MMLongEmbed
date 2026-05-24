@@ -204,8 +204,6 @@ class Qwen3VLEmbedder():
                 non_special_kept_count += 1
         return final_token_ids
 
-    # 记得在文件开头导入
-
     def format_model_input(self, ele: Dict[str, Any]) -> List[Dict[str, Any]]:
         content = list(copy.deepcopy(ele['content_list']))
 
