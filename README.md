@@ -1,202 +1,203 @@
+<div align="center">
+
 # MMLongEmbed
 
-<p align="center">
-  <strong>Multimodal Long-Context Embedding Evaluation Framework</strong>
-</p>
+**A Multimodal Long-Context Embedding Benchmark**
 
-MMLongEmbed is a benchmarking framework for evaluating multimodal long-context embedding models. It supports context lengths up to **32k tokens** across text, image, and video modalities, covering 8+ tasks in 4 categories with 11+ model backbones.
+Evaluate multimodal embedding models on **text, image, and video**
+across long contexts up to **32k tokens**.
 
-## Task Categories
+</div>
 
-| Category | Tasks | Description |
-|----------|-------|-------------|
-| **Visual Grounding** | NeedleBench, MM-NIAH | Locate relevant visual information in long contexts |
-| **Multi-Source Reasoning** | MMDocRAG, HotpotQA | Synthesize answers from multiple documents/images |
-| **Logical Summarization** | LongBench, MMLongBench | Condense long multimodal documents |
-| **Temporal Summarization** | YoukuDC, ActivityNetCaptions | Summarize video content over time |
+---
 
-Each task is evaluated at multiple context lengths: **1k, 2k, 4k, 8k, 16k, 32k tokens**.
+## Overview
 
-## Supported Models
+MMLongEmbed is a unified evaluation framework for benchmarking **multimodal embedding models** in **long-context scenarios**.
 
-| Model | Backend Key |
-|-------|-------------|
-| Qwen3-VL-Embedding (2B/8B) | `qwen3_vl` |
-| GME-Qwen2-VL-Instruct (2B/7B) | `gme_qwen2_vl_instruct` |
-| E5-Omni (7B) | `e5_omni` |
-| Jina Embeddings V4 | `jina_embeddings_v4` |
-| MM-Embed | `mm_embed` |
-| RzenEmbed | `rzen_embed` |
-| VLM2Vec V2 | `vlm2vec_v2` |
-| Ume-R1 | `ume_r1` |
-| Embed-RL | `embed_rl` |
+It covers **4 task categories and 8 benchmarks**:
 
-## Installation
+- **Visual Grounding**
+- **Multi-Source Reasoning**
+- **Logical Summarization**
+- **Temporal Summarization**
+
+---
+
+## Quick Start
+
+### Installation
 
 ```bash
-# Clone and enter the repository
-git clone <repo-url>
-cd MMLongEmbed
-
-# Create conda environment (recommended)
 conda create -n mmlongembed python=3.11 -y
 conda activate mmlongembed
 
-# Install PyTorch (see https://pytorch.org for your CUDA version)
-pip install torch>=2.5.0 torchvision
-
-# Install MMLongEmbed and dependencies
 pip install -e .
 pip install flash-attn --no-build-isolation
 ```
 
-### Key Dependencies
-
-- Python >= 3.10
-- PyTorch >= 2.5.0
-- transformers >= 4.45.0
-- flash-attn (for efficient attention)
-- See `pyproject.toml` for full list
-
-## Quick Start
-
-### 1. Prepare Data
-
-Place datasets under `data/instruction/` with the following structure:
-
-```
-data/
-├── instruction/
-│   ├── log_summar/        # Logical summarization tasks
-│   │   ├── mmlongbench/
-│   │   └── gov_report/
-│   ├── mul_reason/        # Multi-source reasoning
-│   │   ├── mmdocrag/
-│   │   └── hotpotqa/
-│   ├── vis_ground/        # Visual grounding
-│   │   ├── mminah/
-│   │   └── needlebench/
-│   └── tem_summar/        # Temporal summarization
-│       ├── activitynet/
-│       └── youkudc/
-├── images/                # Image assets
-└── video/                 # Video frame assets (tem_summar)
-```
-
-Each task directory contains JSONL files with query-candidate pairs. See `configs/` for task-specific YAML configurations.
-
-### 2. Run Evaluation
-
-Single model on a single task:
+### Run a Single Benchmark
 
 ```bash
 python -m mmlongembed.eval \
-    --model_name_or_path Qwen/Qwen3-VL-Embedding-2B \
+    --model_name_or_path /path/to/Qwen3-VL-Embedding-2B \
     --model_backbone qwen3_vl \
-    --gpu_ids 0,1,2,3 \
+    --gpu_ids 0 \
     --dataset_config configs/log_summar/gov_report.yaml \
-    --data_basedir ./data/ \
+    --data_basedir ./data \
     --output_dir outputs/
 ```
 
-> **Note**: `--data_basedir ./data/` points to the `data/` directory containing `instruction/` and `images/`/`video/` subdirectories. Each config's `anno_dir` and `image_dir` are resolved relative to this base.
+### Main Arguments
 
-### 3. Batch Evaluation
+| Argument | Description | Default |
+|:--|:--|:--|
+| `--model_name_or_path` | Model path / HF repo | required |
+| `--model_backbone` | Backend name | required |
+| `--dataset_config` | YAML config | required |
+| `--data_basedir` | Dataset root | `./data/` |
+| `--gpu_ids` | GPU IDs | `0` |
+| `--dispatch_batch_size` | Dispatch size | `500` |
+| `--infer_batch_size` | Forward batch size | `1` |
+| `--tensor_parallel_size` | GPUs per worker | `1` |
+| `--max_length` | Maximum context length | `32768` |
+| `--dtype` | Precision | `bfloat16` |
+| `--output_dir` | Save directory | `outputs/` |
 
-Edit `scripts/eval.sh` with your model list and run:
+### Batch Evaluation
+
+Configure your model paths and GPU IDs in `scripts/eval.sh`, then run:
 
 ```bash
 bash scripts/eval.sh
 ```
 
-### Key Arguments
+---
 
-| Argument | Description | Default |
-|----------|-------------|---------|
-| `--model_name_or_path` | Model path or HuggingFace ID | *required* |
-| `--model_backbone` | Backend key from supported models list | *required* |
-| `--dataset_config` | YAML config file path | *required* |
-| `--data_basedir` | Base directory for data (config paths resolved here) | `./data/` |
-| `--gpu_ids` | Comma-separated GPU IDs | `"0"` |
-| `--dispatch_batch_size` | Samples per GPU dispatch | `500` |
-| `--infer_batch_size` | Batch size per inference step | `1` |
-| `--dtype` | Torch dtype | `bfloat16` |
-| `--max_length` | Max sequence length | `32768` |
-| `--tensor_parallel_size` | Tensor parallelism size | `1` |
-| `--output_dir` | Results output directory | `outputs/` |
+## Benchmarks
+
+| | Category | Benchmark | Retrieval |
+|:-:|:--|:--|:--|
+| 🔍 | Visual Grounding | **MM-NIAH** | Image → Image |
+| 🔍 | Visual Grounding | **NeedleBench** | Text → Text+Image |
+| 🧩 | Multi-Source Reasoning | **MMDocRAG** | Text → Text+Image |
+| 🧩 | Multi-Source Reasoning | **HotpotQA** | Text → Text |
+| 📝 | Logical Summarization | **GovReport** | Text → Text |
+| 📝 | Logical Summarization | **MMLongBench** | Text → Image |
+| 🎬 | Temporal Summarization | **ActivityNet** | Text → Video |
+| 🎬 | Temporal Summarization | **YoukuDC** | Text → Video |
+
+### Context Settings
+
+Most benchmarks provide:
+
+- **Easy / Hard**
+- **8k / 16k / 32k**
+
+Visual grounding tasks use a unified file covering all context lengths
+(**0.25k → 32k**) and are evaluated under **local retrieval**.
+
+---
+
+## Supported Models
+
+| Model | Size | `--model_backbone` |
+|:--|:--|:--|
+| Qwen3-VL-Embedding | 2B / 8B | `qwen3_vl` |
+| GME-Qwen2-VL-Instruct | 2B / 7B | `gme_qwen2_vl_instruct` |
+| RzenEmbed | 8B | `rzen` |
+| VLM2Vec V2 | 2B | `vlm2vec_v2` |
+| Embed-RL | 2B / 4B | `embed_rl_qwen3_vl` |
+| Ops-MM-Embedding-v1 | 2B / 7B | `gme_qwen2_vl_instruct` |
+
+---
+
+## Data Layout
+
+```bash
+data/
+├── instruction/
+│   ├── log_summar/
+│   ├── mul_reason/
+│   ├── vis_ground/
+│   └── tem_summar/
+├── images/
+└── video/
+```
+
+### Available Configs
+
+| Config | Dataset |
+|:--|:--|
+| `configs/log_summar/gov_report.yaml` | GovReport |
+| `configs/log_summar/mmlongbench.yaml` | MMLongBench |
+| `configs/mul_reason/mmdocrag.yaml` | MMDocRAG |
+| `configs/mul_reason/hotpotqa.yaml` | HotpotQA |
+| `configs/vis_ground/mmniah.yaml` | MM-NIAH |
+| `configs/vis_ground/needlebench.yaml` | NeedleBench |
+| `configs/tem_summar/activitynet.yaml` | ActivityNet |
+| `configs/tem_summar/youkudc.yaml` | YoukuDC |
+
+---
 
 ## Data Format
 
-Datasets use JSONL format with multimodal query-candidate pairs:
+Each line contains one JSONL retrieval sample:
 
 ```json
 {
   "id": "sample_001",
-  "instruction_query": "Find the document that matches this query.",
-  "instruction_cand": "Represent this document for retrieval.",
+  "instruction_query": "...",
+  "instruction_cand": "...",
   "query": [
-    {"type": "text", "text": "Long text query..."},
-    {"type": "image", "image": "path/to/query_img.jpg"}
+    {"type": "text", "text": "..."},
+    {"type": "image", "image": "a.jpg"}
   ],
   "candidates": [
-    [{"type": "text", "text": "Candidate document 1..."}, {"type": "image", "image": "path/to/img1.jpg"}],
-    [{"type": "text", "text": "Candidate document 2..."}]
+    [
+      {"type": "text", "text": "..."},
+      {"type": "image", "image": "b.jpg"}
+    ]
   ],
   "metadata": {
-    "candidate_ids": ["cand_0", "cand_1"],
-    "ground_truth": "cand_0",
+    "candidate_ids": ["cand_0"],
+    "ground_truth": "cand_0"
   }
 }
 ```
 
+Supported input formats:
+
+- **text**
+- **image**
+- **interleaved text + image**
+- **video as frame sequences**
+
+---
+
 ## Output Structure
 
-```
+```bash
 outputs/
 └── <model_name>/
-    └── <task_category>/
-        └── <dataset_parser>/
-            └── <dataset_name>/
-                ├── qry.jsonl       # Query embeddings
-                ├── cand.jsonl      # Candidate embeddings
-                ├── metrics.json    # Evaluation metrics (Hit@k, NDCG, MRR, etc.)
-                └── details.jsonl   # Per-sample prediction details
+    └── <category>/
+        └── <dataset>/
+            └── <subset>/
+                ├── qry.jsonl
+                ├── cand.jsonl
+                ├── metrics.json
+                └── details.jsonl
 ```
 
-## Metrics
+### Metrics
 
-- **Hit@k**: Whether the correct candidate is in top-k predictions
-- **NDCG**: Normalized Discounted Cumulative Gain
-- **MRR**: Mean Reciprocal Rank
-- **Precision/Recall**: Standard retrieval metrics
+- **Hit@k**
+- **NDCG@k**
+- **MRR@k**
+- **Precision@k**
+- **Recall@k**
 
-## Project Structure
+Evaluation settings:
 
-```
-MMLongEmbed/
-├── mmlongembed/
-│   ├── eval.py                      # Main evaluation entry point
-│   └── src/
-│       ├── arguments.py             # CLI argument definitions
-│       ├── data/
-│       │   ├── manager.py           # Dataset loading and preprocessing
-│       │   ├── collator.py          # Multimodal batch collation
-│       │   └── tasks/               # Task-specific dataset classes
-│       ├── model/
-│       │   ├── manager.py           # Multi-GPU inference orchestrator
-│       │   └── backbone/            # Model-specific workers and embedders
-│       ├── draw/                    # Visualization scripts
-│       └── utils/
-│           ├── evaluator.py         # Retrieval metric computation
-│           ├── metrics.py           # Ranking metrics (NDCG, MRR, etc.)
-│           ├── decorators.py        # Timer and error-handling utilities
-│           └── plot.py              # Result plotting
-├── configs/                         # Task configuration YAML files
-├── data/
-│   ├── instruction/                 # Dataset annotations
-│   ├── images/                      # Image assets
-│   └── video/                       # Video frame assets
-├── scripts/
-│   └── eval.sh                      # Batch evaluation launcher
-└── outputs/                         # Experiment results
-```
+- **global** — rank against all candidates
+- **local** — rank within each sample candidate set

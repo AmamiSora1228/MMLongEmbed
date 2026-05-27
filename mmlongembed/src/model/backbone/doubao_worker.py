@@ -20,7 +20,7 @@ class DoubaoAPIWorker(BaseModelWorker):
         This method initializes API-related configuration.
         """
         # Prefer reading from environment variable or kwargs to avoid hardcoding
-        self.api_key = kwargs.get("api_key") or os.environ.get("ARK_API_KEY", "ark-8db9de42-d760-4762-af02-d8b33a5564e0-f58e1")
+        self.api_key = kwargs.get("api_key") or os.environ.get("ARK_API_KEY", "")
         if not self.api_key:
             logger.warning("ARK_API_KEY is not set. Please ensure it is provided before calling get_embeddings.")
 

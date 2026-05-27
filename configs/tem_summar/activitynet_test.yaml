@@ -1,4 +1,0 @@
-test:
-  anno_dir: instruction/tem_summar
-  dataset_name: activitynet
-  image_dir: ./video

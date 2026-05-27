@@ -1,25 +1,8 @@
-
-easy8k:  
-  dataset_name: activitynet
+easy8k:
   anno_dir: instruction/tem_summar
+  dataset_name: activitynet
   image_dir: ./video
-hard8k:  
-  dataset_name: activitynet
+hard8k:
   anno_dir: instruction/tem_summar
-  image_dir: ./video
-easy16k:  
   dataset_name: activitynet
-  anno_dir: instruction/tem_summar
-  image_dir: ./video
-hard16k:  
-  dataset_name: activitynet
-  anno_dir: instruction/tem_summar
-  image_dir: ./video
-easy32k:  
-  dataset_name: activitynet
-  anno_dir: instruction/tem_summar
-  image_dir: ./video
-hard32k:  
-  dataset_name: activitynet
-  anno_dir: instruction/tem_summar
   image_dir: ./video

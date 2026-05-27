@@ -15,7 +15,7 @@ CONFIG_PATHS=(
     "configs/mul_reason/hotpotqa.yaml"
 
 
-    "configs/vis_ground/mminah.yaml"
+    "configs/vis_ground/mmniah.yaml"
     "configs/vis_ground/needlebench.yaml"
 
     "configs/tem_summar/activitynet.yaml"

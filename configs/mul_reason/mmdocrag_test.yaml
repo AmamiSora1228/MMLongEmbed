@@ -1,4 +1,0 @@
-test:
-  anno_dir: instruction/mul_reason
-  dataset_name: mmdocrag
-  image_dir: ./images

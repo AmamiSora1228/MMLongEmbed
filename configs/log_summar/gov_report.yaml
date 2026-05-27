@@ -1,25 +1,8 @@
-
-easy8k:  
-  dataset_name: gov_report
+easy8k:
   anno_dir: instruction/log_summar
+  dataset_name: gov_report
   image_dir: ./images
-hard8k:  
-  dataset_name: gov_report
+hard8k:
   anno_dir: instruction/log_summar
-  image_dir: ./images
-easy16k:  
   dataset_name: gov_report
-  anno_dir: instruction/log_summar
-  image_dir: ./images
-hard16k:  
-  dataset_name: gov_report
-  anno_dir: instruction/log_summar
-  image_dir: ./images
-easy32k:  
-  dataset_name: gov_report
-  anno_dir: instruction/log_summar
-  image_dir: ./images
-hard32k:  
-  dataset_name: gov_report
-  anno_dir: instruction/log_summar
   image_dir: ./images

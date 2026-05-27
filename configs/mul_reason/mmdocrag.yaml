@@ -1,28 +1,8 @@
-
-easy8k:  
-  dataset_name: mmdocrag
+easy8k:
   anno_dir: instruction/mul_reason
-  image_dir: ./images
-hard8k:  
   dataset_name: mmdocrag
-  anno_dir: instruction/mul_reason
   image_dir: ./images
-
-easy16k:  
+hard8k:
+  anno_dir: instruction/mul_reason
   dataset_name: mmdocrag
-  anno_dir: instruction/mul_reason
   image_dir: ./images
-hard16k:  
-  dataset_name: mmdocrag
-  anno_dir: instruction/mul_reason
-  image_dir: ./images
-
-easy32k:  
-  dataset_name: mmdocrag
-  anno_dir: instruction/mul_reason
-  image_dir: ./images
-hard32k:  
-  dataset_name: mmdocrag
-  anno_dir: instruction/mul_reason
-  image_dir: ./images
-

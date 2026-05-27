@@ -1,5 +1,0 @@
-test:
-  anno_dir: instruction/vis_ground
-  dataset_name: needlebench
-  image_dir: ./images
-  scope: local
