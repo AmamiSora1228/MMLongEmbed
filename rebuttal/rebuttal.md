@@ -69,7 +69,7 @@ Friedman: χ² = 247.23, p < 0.0001, confirming that the overall model ranking i
 | tem_summar | Easy | 92.44 [88.37, 95.93] | 86.63 [81.40, 91.86] | 76.16 [69.77, 82.56] |
 | tem_summar | Hard | 33.14 [26.16, 40.70] | 26.74 [20.35, 33.72] | 41.28 [33.72, 48.26] |
 
-The bootstrap confidence intervals confirm the reported degradation trend, supporting the paper's conclusion that Performance generally degrades as context length increases, with task-specific variations.
+The bootstrap confidence intervals confirm the reported degradation trend, supporting the paper's conclusion that performance generally degrades as context length increases, with task-specific variations.
 
 ---
 
